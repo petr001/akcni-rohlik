@@ -4,7 +4,7 @@ import { GroupCard } from './GroupCard'
 import { Folder } from './Folder'
 import { CartModal } from './CartModal'
 import { About } from './About'
-import { EXPORT_HASH, EXPORT_TYPE, ROHLIK_ORIGIN, exportItems } from './bookmarklet'
+import { EXPORT_TYPE, exportItems } from './bookmarklet'
 import { useCart } from './cart'
 import { Fold } from './Fold'
 import { CartIcon } from './CartIcon'
@@ -12,6 +12,7 @@ import { ListIcon } from './ListIcon'
 import { Preview } from './Preview'
 import { ShoppingList } from './ShoppingList'
 import { categoryIcon, kc, norm } from './format'
+import { DEFAULT_STORE, STORES, exportHash, storeById, storeFromExportHash, type Store } from './stores'
 
 const ABOUT_HASH = '#o-aplikaci'
 
@@ -21,10 +22,36 @@ try {
   localStorage.removeItem('fast-rohlik:collapsed')
 } catch {}
 
+const STORE_KEY = 'fast-rohlik:store'
+const savedStore = () => {
+  try {
+    return storeById(localStorage.getItem(STORE_KEY))
+  } catch {
+    return undefined
+  }
+}
+
+/** Vybraný obchod; při přepnutí se celá appka přemontuje (košík, akce i stav UI jsou po obchodech). */
 export default function App() {
+  // Okno otevřené bookmarkletem (#export…) patří obchodu z adresy, ne naposledy vybranému.
+  const [store, setStore] = useState<Store>(() => storeFromExportHash(location.hash) ?? savedStore() ?? DEFAULT_STORE)
+  useEffect(() => {
+    document.title = `Akční ${store.name}`
+  }, [store])
+  const choose = (s: Store) => {
+    try {
+      localStorage.setItem(STORE_KEY, s.id)
+    } catch {}
+    window.scrollTo(0, 0)
+    setStore(s)
+  }
+  return <StoreApp key={store.id} store={store} onStore={choose} />
+}
+
+function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => void }) {
   const [deals, setDeals] = useState<Deals | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const cart = useCart()
+  const cart = useCart(store)
   const [open, setOpen] = useState<number | null>(null)
   const [origin, setOrigin] = useState<DOMRect | null>(null)
   const [addedId, setAddedId] = useState<number | null>(null)
@@ -55,8 +82,8 @@ export default function App() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
-  // Okno otevřené bookmarkletem z rohlik.cz: pošle mu košík a zavře se.
-  const exporting = location.hash === EXPORT_HASH && !!window.opener
+  // Okno otevřené bookmarkletem z webu obchodu: pošle mu košík a zavře se.
+  const exporting = location.hash === exportHash(store) && !!window.opener
   const [progress, setProgress] = useState<string | null>(null)
 
   /** Akce se stahují po hlavních kategoriích (každá je samostatný krátký požadavek). */
@@ -65,7 +92,7 @@ export default function App() {
     setError(null)
     try {
       const get = async (q = '') => {
-        const r = await fetch(`/api/deals${q}`)
+        const r = await fetch(`/api/${store.id}/deals${q}`)
         const j = await r.json()
         if (!r.ok) throw new Error(j.error)
         return j as Deals
@@ -74,8 +101,8 @@ export default function App() {
       setDeals(d)
       const todo = d.pending
       for (let i = 0; i < todo.length; i++) {
-        setProgress(`Stahuji akce z Rohlíku… ${i + 1}/${todo.length}`)
-        const r = await fetch(`/api/deals/part/${todo[i]}`, { method: 'POST' })
+        setProgress(`Stahuji akce z ${store.genitive}… ${i + 1}/${todo.length}`)
+        const r = await fetch(`/api/${store.id}/deals/part/${todo[i]}`, { method: 'POST' })
         if (!r.ok) throw new Error((await r.json()).error)
         d = await get()
         setDeals(d)
@@ -86,7 +113,7 @@ export default function App() {
       setProgress(null)
       setLoading(false)
     }
-  }, [])
+  }, [store])
 
   // Po načtení akcí na pozadí přednačti obrázky reprezentantů, ať se při otevření sekce neobjevují až za chvíli.
   useEffect(() => {
@@ -118,9 +145,9 @@ export default function App() {
 
   useEffect(() => {
     if (!exporting) return
-    window.opener.postMessage({ type: EXPORT_TYPE, items: exportItems(cart.lines) }, ROHLIK_ORIGIN)
+    window.opener.postMessage({ type: EXPORT_TYPE, items: exportItems(cart.lines) }, store.site)
     setTimeout(() => window.close(), 300)
-  }, [exporting]) // košík se čte jen jednou při otevření okna
+  }, [exporting, store.site]) // košík se čte jen jednou při otevření okna
 
   const add = (p: Product, qty = 1) => {
     cart.add(p, qty)
@@ -140,7 +167,7 @@ export default function App() {
     const q = norm(query.trim())
     let list = deals.groups
     if (q) list = list.filter((g) => norm(g.name + ' ' + g.parent + ' ' + g.topName).includes(q) || g.products.some((p) => norm(p.name).includes(q)))
-    // sekce = hlavní kategorie v pořadí Rohlíku; pořadí „v regálu“ určuje server (topOrder, order)
+    // sekce = hlavní kategorie v pořadí obchodu; pořadí „v regálu“ určuje server (topOrder, order)
     const by = new Map<number, { id: number; name: string; order: number; groups: Group[] }>()
     for (const g of list) {
       const sec = by.get(g.topId) ?? { id: g.topId, name: g.topName, order: g.topOrder, groups: [] }
@@ -213,7 +240,7 @@ export default function App() {
     ) : null
   const btn = 'rounded-full bg-surface-2 px-3.5 text-sm font-semibold transition active:scale-95 disabled:opacity-50'
 
-  if (exporting) return <p className="p-6 text-center font-semibold">Posílám košík na Rohlík…</p>
+  if (exporting) return <p className="p-6 text-center font-semibold">Posílám košík do {store.genitive}…</p>
   if (about) return <About onClose={() => toggleAbout(false)} />
 
   return (
@@ -222,8 +249,21 @@ export default function App() {
         <div className="flex flex-wrap items-center gap-2 py-2.5 md:flex-nowrap">
           <h1 className="flex shrink-0 items-center gap-1.5 text-xl font-black tracking-tight">
             <img src="/logo.svg" alt="" className="h-9 w-9" />
-            <span className="hidden lg:inline">Akční Rohlík</span>
+            <span className="hidden lg:inline">Akční</span>
+            <span className="sr-only">{store.name}</span>
           </h1>
+          <div role="group" aria-label="Obchod" className="flex h-9 shrink-0 items-center rounded-full bg-surface-2 p-0.5">
+            {STORES.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => s.id !== store.id && onStore(s)}
+                aria-pressed={s.id === store.id}
+                className={`h-8 rounded-full px-3 text-sm font-bold transition active:scale-95 ${s.id === store.id ? 'bg-accent text-accent-ink shadow-card' : 'text-muted hover:text-ink'}`}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
           <button
             onClick={toggleList}
             aria-pressed={listMode}
@@ -285,6 +325,7 @@ export default function App() {
       {!deals && !error && <Skeleton />}
       {deals && listMode && (
         <ShoppingList
+          store={store}
           groups={deals.groups}
           quantities={cart.quantities}
           addedId={addedId}
@@ -353,7 +394,7 @@ export default function App() {
       </footer>
 
       {showCart && (
-        <CartModal lines={cart.lines} total={cart.total} onQty={cart.setQty} onClear={() => { cart.clear(); setShowCart(false) }} onClose={() => setShowCart(false)} />
+        <CartModal store={store} lines={cart.lines} total={cart.total} onQty={cart.setQty} onClear={() => { cart.clear(); setShowCart(false) }} onClose={() => setShowCart(false)} />
       )}
       {openGroup && (
         <Folder group={openGroup} query={query} origin={origin} quantities={cart.quantities} addedId={addedId} onAdd={add} onRemove={remove} onClose={closeFolder} />

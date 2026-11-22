@@ -1,25 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Product } from './types'
+import { storeKey, type Store } from './stores'
 
 export interface CartLine {
   p: Product
   qty: number
 }
 
-const KEY = 'fast-rohlik:cart'
-
-const read = (): CartLine[] => {
+const read = (key: string): CartLine[] => {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    const v = JSON.parse(localStorage.getItem(key) ?? '[]')
     return Array.isArray(v) ? v : []
   } catch {
     return []
   }
 }
 
-/** Košík žije jen v prohlížeči (localStorage); na rohlik.cz ho přenese bookmarklet. */
-export function useCart() {
-  const [lines, setLines] = useState<CartLine[]>(read)
+/**
+ * Košík žije jen v prohlížeči (localStorage), zvlášť pro každý obchod; na web obchodu ho přenese bookmarklet.
+ * Při změně obchodu se komponenta přemontuje (key v App), takže `store` se během života hooku nemění.
+ */
+export function useCart(store: Store) {
+  const KEY = storeKey(store, 'cart')
+  const [lines, setLines] = useState<CartLine[]>(() => read(KEY))
 
   const update = useCallback((fn: (l: CartLine[]) => CartLine[]) => {
     setLines((cur) => {
@@ -29,14 +32,14 @@ export function useCart() {
       } catch {}
       return next
     })
-  }, [])
+  }, [KEY])
 
   // Změna košíku v jiném okně/kartě appky.
   useEffect(() => {
-    const h = (e: StorageEvent) => e.key === KEY && setLines(read())
+    const h = (e: StorageEvent) => e.key === KEY && setLines(read(KEY))
     addEventListener('storage', h)
     return () => removeEventListener('storage', h)
-  }, [])
+  }, [KEY])
 
   const cap = (p: Product, qty: number) => Math.max(0, p.maxAmount > 0 ? Math.min(qty, p.maxAmount) : qty)
 

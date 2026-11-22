@@ -3,8 +3,10 @@ import type { CartLine } from './cart'
 import { bookmarkletHref } from './bookmarklet'
 import { Img } from './Img'
 import { kc } from './format'
+import type { Store } from './stores'
 
 interface Props {
+  store: Store
   lines: CartLine[]
   total: number
   onQty: (id: number, qty: number) => void
@@ -12,13 +14,13 @@ interface Props {
   onClose: () => void
 }
 
-/** Lokální košík: úprava množství + odkaz k přetažení do lišty záložek (bookmarklet, který košík vloží na rohlik.cz). */
-export function CartModal({ lines, total, onQty, onClear, onClose }: Props) {
+/** Lokální košík: úprava množství + odkaz k přetažení do lišty záložek (bookmarklet, který košík vloží na web obchodu). */
+export function CartModal({ store, lines, total, onQty, onClear, onClose }: Props) {
   const link = useRef<HTMLAnchorElement>(null)
   // React 19 blokuje javascript: URL v atributu href, proto ho nastavíme přímo na prvku.
   useEffect(() => {
-    link.current?.setAttribute('href', bookmarkletHref(location.origin))
-  }, [])
+    link.current?.setAttribute('href', bookmarkletHref(location.origin, store))
+  }, [store])
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     addEventListener('keydown', h)
@@ -62,12 +64,12 @@ export function CartModal({ lines, total, onQty, onClear, onClose }: Props) {
         </div>
 
         <div className="mt-4 rounded-2xl bg-surface-2 p-3.5 text-sm">
-          <p className="font-semibold">Jak to dostat do Rohlíku</p>
+          <p className="font-semibold">Jak to dostat do {store.genitive}</p>
           <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted">
             <li>
-              Jednou přetáhni <a ref={link} onClick={(e) => e.preventDefault()} draggable className="inline-block cursor-grab rounded-full bg-accent px-3 py-0.5 font-bold text-accent-ink">Do košíku Rohlíku</a> do lišty záložek.
+              Jednou přetáhni <a ref={link} onClick={(e) => e.preventDefault()} draggable className="inline-block cursor-grab rounded-full bg-accent px-3 py-0.5 font-bold text-accent-ink">{store.bookmark}</a> do lišty záložek.
             </li>
-            <li>Otevři <a href="https://www.rohlik.cz/" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">rohlik.cz</a> a klikni na tu záložku.</li>
+            <li>Otevři <a href={store.site + '/'} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{store.host}</a>, přihlas se a klikni na tu záložku.</li>
             <li>Povol vyskakovací okno – košík se doplní sám.</li>
           </ol>
         </div>

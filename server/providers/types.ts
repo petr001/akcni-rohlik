@@ -1,0 +1,55 @@
+// Společné rozhraní konektorů obchodů. Každý obchod (Rohlík, Košík…) převede své akce na tyhle typy,
+// zbytek appky (cache, skládání, frontend) je na obchodu nezávislý.
+
+export interface Product {
+  id: number // id produktu v daném obchodě (unikátní jen v rámci obchodu)
+  name: string
+  brand: string | null
+  image: string
+  amount: string
+  unit: string
+  salePrice: number
+  originalPrice: number
+  discount: number // 0..1
+  unitPrice: number
+  validTill: string | null
+  badge: string | null
+  maxAmount: number
+}
+
+export interface Group {
+  id: number
+  name: string
+  parent: string // název podskupiny (nadřazená kategorie obchodu), '' = bez mezititulku
+  subId: number // id podskupiny – karty se stejným subId jsou u sebe
+  order: number // pořadí „v regálu“ (pořadí uzlů ve stromu kategorií obchodu) v rámci hlavní kategorie
+  products: Product[] // seřazené logicky (název bez gramáže, jednotková cena), ne podle slevy
+  topId: number // hlavní kategorie obchodu
+  topName: string
+  topOrder: number // pořadí hlavní kategorie v obchodě
+}
+
+export type PartGroup = Omit<Group, 'topId' | 'topName' | 'topOrder'>
+
+/** Hlavní kategorie obchodu – jednotka stahování (jeden krátký požadavek kvůli limitu funkce ~10 s). */
+export interface Top {
+  id: number
+  name: string
+  /** Libovolná data konektoru potřebná ke stažení (např. slug URL). */
+  ref?: string
+}
+
+/** Výsledek stažení jedné hlavní kategorie (bez metadat cache). `order` a řazení produktů doplní jádro. */
+export interface FetchedPart {
+  topName: string
+  groups: Omit<PartGroup, 'order'>[] // v pořadí „v regálu“
+}
+
+export interface Provider {
+  id: string // používá se v URL (/api/:id/…) a v klíčích cache
+  name: string
+  /** Hlavní kategorie s akcemi v pořadí obchodu. Jádro je cachuje 24 h. */
+  tops(): Promise<Top[]>
+  /** Stáhne akce jedné hlavní kategorie a rozdělí je do druhů. Musí se vejít do ~8 s. */
+  fetchPart(top: Top): Promise<FetchedPart>
+}

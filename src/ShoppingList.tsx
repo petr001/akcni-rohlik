@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import type { Group, Product } from './types'
 import { matchList, parseList, type Hit, type Match } from './listMatch'
 import { ProductCard } from './ProductCard'
+import { storeKey, type Store } from './stores'
 
+// Text seznamu je společný pro všechny obchody, zapamatované volby produktů jsou po obchodech (id produktů se liší).
 const LIST_KEY = 'fast-rohlik:list'
-const PICKS_KEY = 'fast-rohlik:picks'
 const read = <T,>(key: string, fallback: T): T => {
   try {
     const v = localStorage.getItem(key)
@@ -26,6 +27,7 @@ pomeranče, mandarinky
 baterie AAA`
 
 interface Props {
+  store: Store
   groups: Group[]
   quantities: Record<string, number>
   addedId: number | null
@@ -35,8 +37,9 @@ interface Props {
 }
 
 /** Nákupní seznam: vložený text → u každé položky nejlepší akční produkt + alternativy (párování v listMatch.ts). */
-export function ShoppingList({ groups, quantities, addedId, onAdd, onRemove, onAddAll }: Props) {
+export function ShoppingList({ store, groups, quantities, addedId, onAdd, onRemove, onAddAll }: Props) {
   const [text, setText] = useState(() => read(LIST_KEY, ''))
+  const PICKS_KEY = storeKey(store, 'picks')
   const [picks, setPicks] = useState<Record<string, number>>(() => read(PICKS_KEY, {}))
   const matches = useMemo(() => matchList(parseList(text), groups, picks), [text, groups, picks])
 
@@ -80,7 +83,7 @@ export function ShoppingList({ groups, quantities, addedId, onAdd, onRemove, onA
       <div className="min-w-0 space-y-4">
         {matches.length === 0 && <p className="py-10 text-center text-muted">Vlož seznam vlevo – položky se napárují na akce hned.</p>}
         {matches.map((m, i) => (
-          <Row key={`${i}-${m.item.key}`} m={m} quantities={quantities} addedId={addedId} onAdd={onAdd} onRemove={onRemove} onChoose={(p) => choose(m, p)} />
+          <Row key={`${i}-${m.item.key}`} store={store} m={m} quantities={quantities} addedId={addedId} onAdd={onAdd} onRemove={onRemove} onChoose={(p) => choose(m, p)} />
         ))}
       </div>
     </div>
@@ -88,6 +91,7 @@ export function ShoppingList({ groups, quantities, addedId, onAdd, onRemove, onA
 }
 
 interface RowProps {
+  store: Store
   m: Match
   quantities: Record<string, number>
   addedId: number | null
@@ -96,9 +100,9 @@ interface RowProps {
   onChoose: (p: Product | null) => void
 }
 
-function Row({ m, quantities, addedId, onAdd, onRemove, onChoose }: RowProps) {
+function Row({ store, m, quantities, addedId, onAdd, onRemove, onChoose }: RowProps) {
   const [showMaybe, setShowMaybe] = useState(false)
-  const search = `https://www.rohlik.cz/hledat?q=${encodeURIComponent(m.item.text)}`
+  const search = store.search(m.item.text)
   const hits: Hit[] = m.best ? [m.best, ...m.alts] : []
   const visible = !m.weak || showMaybe
   const card = (h: Hit, best: boolean) => (
@@ -125,7 +129,7 @@ function Row({ m, quantities, addedId, onAdd, onRemove, onChoose }: RowProps) {
           <span className="text-sm text-muted">
             v akci není ·{' '}
             <a href={search} target="_blank" rel="noreferrer" className="font-semibold text-accent hover:underline">
-              hledat na Rohlíku ↗
+              hledat na {store.locative} ↗
             </a>
             {hits.length > 0 && (
               <>

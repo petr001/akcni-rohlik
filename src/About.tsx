@@ -43,8 +43,8 @@ export function About({ onClose }: { onClose: () => void }) {
         <img src="/logo.svg" alt="" className="h-10 w-10" /> O aplikaci
       </h1>
       <p className="mt-3 text-muted">
-        Akční Rohlík je osobní appka pro rychlejší procházení akčních produktů na rohlik.cz. S Rohlíkem (Rohlik Group) nijak
-        nesouvisí a není jím schválená ani podporovaná.
+        Akční Rohlík je osobní appka pro rychlejší procházení akčních produktů na rohlik.cz a kosik.cz (přepínač obchodů
+        nahoře). S Rohlíkem (Rohlik Group) ani Košíkem (Košík.cz) nijak nesouvisí a není jimi schválená ani podporovaná.
       </p>
 
       <h2 className="mb-3 mt-8 text-xl font-extrabold">Rohlík a jeho API</h2>
@@ -54,10 +54,16 @@ export function About({ onClose }: { onClose: () => void }) {
       </p>
       <List items={ROHLIK_PROJECTS} />
 
+      <h2 className="mb-3 mt-8 text-xl font-extrabold">Košík a jeho API</h2>
+      <p className="mb-3 text-sm text-muted">
+        Data z Košíku patří Košíku a pocházejí z jeho webu. Appka volá stejné neveřejné endpointy, které používá web
+        kosik.cz (<code>/api/front/…</code>): stránku akcí, stránkování produktů a nastavení množství v košíku.
+      </p>
+
       <h2 className="mb-3 mt-8 text-xl font-extrabold">Upozornění</h2>
       <p className="text-sm text-muted">
-        API Rohlíku není oficiální a může se kdykoli změnit. Podmínky Rohlíku povolují využití jen k lepšímu nakupování na
-        rohlik.cz. Appku používej jen osobně a nezatěžuj Rohlík zbytečnými požadavky. Všechny názvy a značky patří jejich
+        API Rohlíku ani Košíku není oficiální a může se kdykoli změnit. Podmínky Rohlíku povolují využití jen k lepšímu
+        nakupování na rohlik.cz. Appku používej jen osobně a nezatěžuj obchody zbytečnými požadavky. Všechny názvy a značky patří jejich
         vlastníkům.
       </p>
     </div>

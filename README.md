@@ -2,7 +2,7 @@
 
 ![Akční Rohlík](docs/screenshot.webp)
 
-Osobní appka nad rohlik.cz pro rychlejší nakupování akčních produktů. Místo nekonečného seznamu
+Osobní appka nad rohlik.cz a kosik.cz pro rychlejší nakupování akčních produktů (obchod se přepíná v hlavičce). Místo nekonečného seznamu
 ukáže **jednu kartu na druh potraviny** (Káva, Příkrmy, Sprchové gely, Jogurty…) s nejvíce zlevněným
 reprezentantem. Klik otevře „složku“ (overlay jako na iPhonu) se všemi akčními produkty daného druhu –
 s obrázkem, akční cenou, původní cenou, slevou a tlačítkem do košíku.
@@ -13,6 +13,8 @@ s obrázkem, akční cenou, původní cenou, slevou a tlačítkem do košíku.
 npm install
 npm run dev              # API (Hono, :3001) + Vite (:5173)
 ```
+
+Port API jde změnit proměnnou `API_PORT` (čte ji `server/dev.ts` i proxy ve `vite.config.ts`), např. když už jedna instance běží.
 
 Otevři http://localhost:5173. Druhy jsou seskupené do sekcí (accordion: otevřená je nejvýš jedna, po načtení jsou všechny sbalené, ostatní ukazují náhled 6 druhů z různých podskupin) podle hlavní kategorie Rohlíku, v pořadí Rohlíku. Řazení je „jako v regálu“: karty jdou v pořadí uzlů ze stromu kategorií Rohlíku, seskupené do podskupin s mezititulkem (např. všechny jogurty pohromadě, majonézy vedle tatarek); druhy s víc než 12 produkty se dělí o úroveň hlouběji, pokud to stihnou (časový rozpočet 4 s na kategorii kvůli limitu funkce). Produkty ve složce jdou podle názvu bez gramáže a jednotkové ceny, sleva je jen štítek. Lišta nahoře skáče na kategorii. Akce se stahují po hlavních kategoriích (karty naskakují postupně,
 celé první načtení ~30–60 s) a cachují se na 6 hodin do `data/` (v gitu ignorováno).
@@ -34,35 +36,57 @@ Tlačítko „Nákupní seznam“ (nebo `#seznam` v URL) přepne na textové pol
 Kliknutím na „Použít tenhle“ se volba pro danou položku zapamatuje (v `localStorage`, stejně jako text seznamu).
 „Přidat do košíku vše nalezené“ přidá nejlepší shody postupně (s počtem kusů ze seznamu).
 
+## Obchody (konektory)
+
+Přepínač v hlavičce volí obchod; volba se pamatuje v `localStorage`. Košík a zapamatované volby nákupního seznamu
+jsou po obchodech (text seznamu je společný), akce se cachují zvlášť (`data/part-*.json` Rohlík, `data/kosik-*.json` Košík).
+
+- **Rohlík** – `server/providers/rohlik/`, viz níže.
+- **Košík** – `server/providers/kosik/`. Neoficiální API webu (`https://www.kosik.cz/api/front/…`), bez přihlášení:
+  `page/products?slug=akce/<kategorie>/…` vrací podkategorie, počet a prvních 10 produktů s akční i původní cenou,
+  další stránky jsou přes `POST products/more {cursor, limit}`. Hlavní kategorie = podkategorie stránky akcí, které jsou
+  i v hlavním menu (`menu/main`, bez Lékárny Dr. Max). Strom akcí obsahuje i průřezové podkategorie (XXL balení, BIO,
+  Doplňte si špajz, Mikuláš a Vánoce…), proto se produkt mezi sourozenci přiřadí tomu, který se s ostatními překrývá
+  nejméně, a v něm dál do nejhlubšího uzlu. Největší kategorie (Trvanlivé) se stahuje ~10 s.
+
+**Nový obchod:** složka `server/providers/<id>/` s objektem typu `Provider` (`server/providers/types.ts`: `tops()` =
+hlavní kategorie, `fetchPart(top)` = druhy s produkty), registrace v `server/providers/index.ts` a záznam v `src/stores.ts`
+(texty, adresa webu, kód bookmarkletu pro doplnění košíku). Cache, API (`/api/<id>/deals`) i frontend jsou společné.
+
 ## Proměnné prostředí (`.env`, necommituj)
 
 | Proměnná | Význam |
 | --- | --- |
 | `APP_PASSWORD` | volitelné; když je nastavené, `/api/*` vyžaduje HTTP Basic s tímto heslem |
 
-## Košík a přenos do Rohlíku
+## Košík a přenos do obchodu
 
-Appka se k účtu na rohlik.cz **nepřihlašuje** (funguje i přihlášení přes Facebook). Tlačítko u produktu ho přidá do
+Appka se k účtu v obchodě **nepřihlašuje** (funguje i přihlášení přes Facebook). Tlačítko u produktu ho přidá do
 lokálního košíku (`localStorage`, `src/cart.ts`), který je vidět v horní liště; po kliknutí se otevře okno s úpravou množství.
 
-Do skutečného košíku ho přenese **bookmarklet** (`src/bookmarklet.ts`):
+Do skutečného košíku ho přenese **bookmarklet** (`src/bookmarklet.ts`, kód pro jednotlivé obchody v `src/stores.ts`),
+pro každý obchod vlastní:
 
-1. V okně košíku přetáhni „Do košíku Rohlíku“ do lišty záložek (jednou).
-2. Na rohlik.cz (přihlášený) klikni na tu záložku a povol vyskakovací okno.
-3. Bookmarklet otevře appku s `#export`, ta mu přes `postMessage` pošle košík a okno zavře. Pak bookmarklet na rohlik.cz
-   zavolá stejný endpoint jako web (`/services/frontend-service/v2/cart`) a doplní jen chybějící kusy – opakované spuštění nic nezdvojí.
+1. V okně košíku přetáhni „Do košíku Rohlíku“ / „Do Košíku.cz“ do lišty záložek (jednou).
+2. Na webu obchodu (přihlášený) klikni na tu záložku a povol vyskakovací okno.
+3. Bookmarklet otevře appku s `#export` (Rohlík) nebo `#export:kosik`, ta mu přes `postMessage` pošle košík a okno zavře.
+   Pak bookmarklet zavolá stejný endpoint jako web a doplní jen chybějící kusy – opakované spuštění nic nezdvojí.
+   Rohlík: `POST /services/frontend-service/v2/cart`. Košík: `GET /api/front/cart` a `PUT /api/front/cart/product/:id {quantity}`
+   (nastaví množství; vyzkoušené jen proti kódu webu, ne na skutečném účtu).
 
-Session Rohlíku zůstává jen v prohlížeči, backend o ní nic neví. Bookmarklet má adresu appky zapečenou z místa, kde ho uložíš
+Session obchodu zůstává jen v prohlížeči, backend o ní nic neví. Bookmarklet má adresu appky zapečenou z místa, kde ho uložíš
 (`location.origin`), takže ho ulož z adresy, na které appku používáš.
 
 ## Jak to funguje
 
-- `server/app.ts` – jediná Hono app (`/api/deals`, `/api/deals/part/:id`) + místo pro `APP_PASSWORD`. Servíruje ji `server/dev.ts`.
+- `server/app.ts` – jediná Hono app (`/api/:obchod/deals`, `/api/:obchod/deals/part/:id`, `/api/stores`) + místo pro `APP_PASSWORD`. Servíruje ji `server/dev.ts`.
 - `server/cache.ts` – adaptér cache (lokálně soubory v `data/`).
-- `server/rohlik.ts` – klient neoficiálního REST API webu rohlik.cz (stejné endpointy jako web:
+- `server/deals.ts` – na obchodu nezávislé jádro: cache po hlavních kategoriích (6 h), skládání a řazení produktů.
+- `server/http.ts` – společný HTTP klient (cookies, omezení souběhu, opakování při 429).
+- `server/providers/rohlik/api.ts` – klient neoficiálního REST API webu rohlik.cz (stejné endpointy jako web:
   `/api/v1/categories/sales/...`, `/api/v1/products/card`, `/services/frontend-service/v2/cart` – ten volá jen bookmarklet).
   Seznam akcí je veřejný.
-- `server/deals.ts` – po hlavních kategoriích (každá samostatný krátký požadavek) projde strom kategorií do 3. úrovně (kategorie → podkategorie → druh),
+- `server/providers/rohlik/index.ts` – po hlavních kategoriích (každá samostatný krátký požadavek) projde strom kategorií do 3. úrovně (kategorie → podkategorie → druh),
   každý produkt zařadí do nejhlubší kategorie, kde je v akci. „Druh“ je tedy kategorie z Rohlíku
   (např. *Káva*, *Prací gely*), ne vlastní klasifikace – občas je hrubší (např. *Příkrmy*)
   nebo obecnější (*Bílá* pod *Víno*). Zobrazuje se i nadřazená kategorie.
@@ -70,6 +94,6 @@ Session Rohlíku zůstává jen v prohlížeči, backend o ní nic neví. Bookma
 
 ## Upozornění
 
-API není oficiální a může se kdykoli změnit. Podmínky Rohlíku povolují využití jen k lepšímu nakupování
+API obchodů není oficiální a může se kdykoli změnit. Podmínky Rohlíku povolují využití jen k lepšímu nakupování
 na rohlik.cz; jiné použití vyžaduje jejich písemný souhlas. Používej appku jen osobně na vlastním účtu,
 nešiř ji a nezatěžuj Rohlík (backend omezuje souběh a cachuje).
