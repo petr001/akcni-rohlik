@@ -30,7 +30,7 @@ export const STORES: Store[] = [
     site: 'https://www.rohlik.cz',
     host: 'rohlik.cz',
     bookmark: 'Do košíku Rohlíku',
-    search: (q) => `https://www.rohlik.cz/hledat?q=${encodeURIComponent(q)}`,
+    search: (q) => `https://www.rohlik.cz/hledat?q=${encodeURIComponent(q)}&companyId=1`,
     sync:
       `var cart='/services/frontend-service/v2/cart';` +
       `var cur=await(await fetch(cart,{credentials:'same-origin',headers:{Accept:'application/json'}})).json();` +
