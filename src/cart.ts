@@ -57,12 +57,28 @@ export function useCart(store: Store) {
     [update],
   )
   const clear = useCallback(() => update(() => []), [update])
+  /** Po načtení akcí: položkám, které v akci jsou, dosadí aktuální cenu a data (jinak by držely stav z doby přidání). */
+  const refresh = useCallback(
+    (current: Map<number, Product>) =>
+      update((l) => {
+        let changed = false
+        const next = l.map((x) => {
+          const p = current.get(x.p.id)
+          if (!p || JSON.stringify(p) === JSON.stringify(x.p)) return x
+          changed = true
+          return { p, qty: cap(p, x.qty) }
+        })
+        return changed ? next : l
+      }),
+    [update],
+  )
 
   return {
     lines,
     add,
     setQty,
     clear,
+    refresh,
     count: lines.reduce((a, x) => a + x.qty, 0),
     total: lines.reduce((a, x) => a + x.qty * x.p.salePrice, 0),
     quantities: Object.fromEntries(lines.map((x) => [x.p.id, x.qty])) as Record<string, number>,

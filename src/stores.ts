@@ -11,6 +11,8 @@ export interface Store {
   host: string // přípona hostname, na které má bookmarklet běžet
   bookmark: string // text záložky
   search: (q: string) => string
+  /** Akce a ceny závisí na místě doručení – appka se zeptá na město/PSČ (modal) a posílá ho serveru. */
+  address?: boolean
   /**
    * Tělo bookmarkletu, které běží na webu obchodu (přihlášená session). K dispozici je `items` ([{id, qty, name}])
    * a `say(text)`; musí nastavit `done`/`fail`. Doplní jen chybějící kusy, takže opakované spuštění nic nezdvojí.
@@ -47,6 +49,7 @@ export const STORES: Store[] = [
     site: 'https://www.kosik.cz',
     host: 'kosik.cz',
     bookmark: 'Do Košíku.cz',
+    address: true,
     search: (q) => `https://www.kosik.cz/vyhledavani?search=${encodeURIComponent(q)}`,
     // Web Košíku nastavuje množství produktu v košíku přes PUT /api/front/cart/product/:id {quantity}.
     // Strukturu odpovědi GET /api/front/cart neznáme přesně, proto v ní hledáme objekty s číselným id a quantity.

@@ -12,7 +12,8 @@ import { ListIcon } from './ListIcon'
 import { Preview } from './Preview'
 import { ShoppingList } from './ShoppingList'
 import { categoryIcon, kc, norm } from './format'
-import { DEFAULT_STORE, STORES, exportHash, storeById, storeFromExportHash, type Store } from './stores'
+import { DEFAULT_STORE, STORES, exportHash, storeById, storeFromExportHash, storeKey, type Store } from './stores'
+import { AddressModal } from './AddressModal'
 
 const ABOUT_HASH = '#o-aplikaci'
 
@@ -86,34 +87,68 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
   const exporting = location.hash === exportHash(store) && !!window.opener
   const [progress, setProgress] = useState<string | null>(null)
 
+  // Místo doručení (Košík má akce a ceny podle adresy). Bez něj se akce nestahují a vyskočí modal.
+  const addressKey = storeKey(store, 'address')
+  const [address, setAddress] = useState<string | null>(() => {
+    if (!store.address) return null
+    try {
+      return localStorage.getItem(addressKey) || null
+    } catch {
+      return null
+    }
+  })
+  const [askAddress, setAskAddress] = useState(false)
+  const needAddress = !!store.address && !address
+  const saveAddress = (a: string) => {
+    try {
+      localStorage.setItem(addressKey, a)
+    } catch {}
+    setAskAddress(false)
+    if (a === address) return
+    setDeals(null)
+    setAddress(a)
+  }
+  const otherStore = STORES.find((s) => s.id !== store.id && !s.address) ?? DEFAULT_STORE
+
   /** Akce se stahují po hlavních kategoriích (každá je samostatný krátký požadavek). */
+  const gen = useRef(0) // novější načtení (třeba po změně adresy) přebije rozběhnuté starší
   const load = useCallback(async (refresh = false) => {
+    if (store.address && !address) return
+    const my = ++gen.current
+    const stale = () => my !== gen.current
+    const where = address ? `address=${encodeURIComponent(address)}` : ''
+    const qs = (...parts: string[]) => (parts.filter(Boolean).length ? `?${parts.filter(Boolean).join('&')}` : '')
     setLoading(true)
     setError(null)
     try {
-      const get = async (q = '') => {
-        const r = await fetch(`/api/${store.id}/deals${q}`)
+      const get = async (refresh = false) => {
+        const r = await fetch(`/api/${store.id}/deals${qs(where, refresh ? 'refresh=1' : '')}`)
         const j = await r.json()
         if (!r.ok) throw new Error(j.error)
         return j as Deals
       }
-      let d = await get(refresh ? '?refresh=1' : '')
+      let d = await get(refresh)
+      if (stale()) return
       setDeals(d)
       const todo = d.pending
       for (let i = 0; i < todo.length; i++) {
         setProgress(`Stahuji akce z ${store.genitive}… ${i + 1}/${todo.length}`)
-        const r = await fetch(`/api/${store.id}/deals/part/${todo[i]}`, { method: 'POST' })
+        const r = await fetch(`/api/${store.id}/deals/part/${todo[i]}${qs(where)}`, { method: 'POST' })
+        if (stale()) return
         if (!r.ok) throw new Error((await r.json()).error)
         d = await get()
+        if (stale()) return
         setDeals(d)
       }
     } catch (e) {
-      setError((e as Error).message)
+      if (!stale()) setError((e as Error).message)
     } finally {
-      setProgress(null)
-      setLoading(false)
+      if (!stale()) {
+        setProgress(null)
+        setLoading(false)
+      }
     }
-  }, [store])
+  }, [store, address])
 
   // Po načtení akcí na pozadí přednačti obrázky reprezentantů, ať se při otevření sekce neobjevují až za chvíli.
   useEffect(() => {
@@ -142,6 +177,18 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
   useEffect(() => {
     load()
   }, [load])
+
+  // Po dokončení načtení: produkty v aktuálních akcích (pro košík – aktuální ceny, označení toho, co v akci není).
+  const current = useMemo(() => {
+    // jen kompletní nabídka: během stahování nebo po chybě by chybějící kategorie vypadaly jako „není v akci“
+    if (!deals || loading || error) return null
+    return new Map(deals.groups.flatMap((g) => g.products.map((p) => [p.id, p] as const)))
+  }, [deals, loading, error])
+  const { refresh: refreshCart } = cart
+  useEffect(() => {
+    if (current) refreshCart(current)
+  }, [current, refreshCart])
+  const inDeals = useMemo(() => (current ? new Set(current.keys()) : null), [current])
 
   useEffect(() => {
     if (!exporting) return
@@ -264,6 +311,17 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
               </button>
             ))}
           </div>
+          {store.address && (
+            <button
+              onClick={() => setAskAddress(true)}
+              title="Místo doručení – podle něj má obchod akce a ceny"
+              className="flex h-9 max-w-[11rem] shrink-0 items-center gap-1 rounded-full bg-surface-2 px-3 text-sm font-semibold transition active:scale-95 max-md:max-w-[8rem]"
+            >
+              <span aria-hidden>📍</span>
+              <span className="truncate">{deals?.region ?? address ?? 'Místo doručení'}</span>
+              <span className="sr-only"> – změnit místo doručení</span>
+            </button>
+          )}
           <button
             onClick={toggleList}
             aria-pressed={listMode}
@@ -279,7 +337,7 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
             )}
           </button>
           {!listMode && (
-            <div className="relative h-9 min-w-[7rem] flex-1 md:min-w-0 md:w-72 md:flex-none">
+            <div className="relative h-9 min-w-[7rem] flex-1 md:max-w-72">
               <input
                 ref={searchRef}
                 value={query}
@@ -338,6 +396,7 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
         <>
           <p className="mb-4 text-sm text-muted">
             <b className="text-ink">{deals.total}</b> produktů v akci ve <b className="text-ink">{groupCount}</b> druzích
+            {deals.region && <> · nabídka pro <b className="text-ink">{deals.region}</b></>}
             {deals.fetchedAt && ` · stav z ${new Date(deals.fetchedAt).toLocaleString('cs-CZ')}`}
           </p>
           {sections.map((sec) => {
@@ -393,8 +452,18 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
         </button>
       </footer>
 
+      {store.address && (needAddress || askAddress) && (
+        <AddressModal
+          store={store}
+          current={address}
+          onSave={saveAddress}
+          onClose={address ? () => setAskAddress(false) : null}
+          onLeave={address ? null : () => onStore(otherStore)}
+          leaveLabel={`Zpět na ${otherStore.name}`}
+        />
+      )}
       {showCart && (
-        <CartModal store={store} lines={cart.lines} total={cart.total} onQty={cart.setQty} onClear={() => { cart.clear(); setShowCart(false) }} onClose={() => setShowCart(false)} />
+        <CartModal store={store} lines={cart.lines} total={cart.total} inDeals={inDeals} onQty={cart.setQty} onClear={() => { cart.clear(); setShowCart(false) }} onClose={() => setShowCart(false)} />
       )}
       {openGroup && (
         <Folder group={openGroup} query={query} origin={origin} quantities={cart.quantities} addedId={addedId} onAdd={add} onRemove={remove} onClose={closeFolder} />

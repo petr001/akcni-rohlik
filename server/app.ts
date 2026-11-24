@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { buildPart, getDeals, topCategories } from './deals.js'
+import { buildPart, getDeals, scope, topCategories } from './deals.js'
 import { providers } from './providers/index.js'
 
 /**
@@ -22,7 +22,7 @@ app.use('*', async (c, next) => {
 
 app.onError((e, c) => c.json({ error: e.message }, ((e as any).status ?? 502) as 502))
 
-app.get('/stores', (c) => c.json(Object.values(providers).map((p) => ({ id: p.id, name: p.name }))))
+app.get('/stores', (c) => c.json(Object.values(providers).map((p) => ({ id: p.id, name: p.name, address: !!p.address }))))
 
 const provider = (id: string) => {
   const p = providers[id]
@@ -30,13 +30,27 @@ const provider = (id: string) => {
   return p
 }
 
-// Akce jsou na webech obchodů veřejné. Stahují se po hlavních kategoriích (limit funkce ~10 s).
-app.get('/:provider/deals', async (c) => c.json(await getDeals(provider(c.req.param('provider')), c.req.query('refresh') === '1')))
-app.post('/:provider/deals/part/:id', async (c) => {
+// Místo doručení (obchody, kde nabídka závisí na adrese – Košík): našeptávač a ověření adresy.
+app.get('/:provider/address/suggest', async (c) => {
   const p = provider(c.req.param('provider'))
+  return c.json(p.address ? await p.address.suggest(c.req.query('q') ?? '') : [])
+})
+app.get('/:provider/address/check', async (c) => {
+  const s = await scope(provider(c.req.param('provider')), c.req.query('address'))
+  return c.json({ region: s.region?.label ?? null })
+})
+
+// Akce jsou na webech obchodů veřejné. Stahují se po hlavních kategoriích (limit funkce ~10 s).
+// U obchodů s nabídkou podle místa doručení se posílá ?address= (město nebo PSČ).
+app.get('/:provider/deals', async (c) => {
+  const s = await scope(provider(c.req.param('provider')), c.req.query('address'))
+  return c.json(await getDeals(s, c.req.query('refresh') === '1'))
+})
+app.post('/:provider/deals/part/:id', async (c) => {
+  const s = await scope(provider(c.req.param('provider')), c.req.query('address'))
   const id = Number(c.req.param('id'))
-  const top = (await topCategories(p)).find((t) => t.id === id)
+  const top = (await topCategories(s)).find((t) => t.id === id)
   if (!top) return c.json({ error: 'Neznámá kategorie' }, 404)
-  const part = await buildPart(p, top)
+  const part = await buildPart(s, top)
   return c.json({ topId: id, groups: part.groups.length })
 })

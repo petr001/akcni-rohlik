@@ -45,11 +45,27 @@ export interface FetchedPart {
   groups: Omit<PartGroup, 'order'>[] // v pořadí „v regálu“
 }
 
+/** Region nabídky (místo doručení) – u obchodů, kde akce a ceny závisí na adrese (Košík). */
+export interface Region {
+  key: string // stabilní identifikace nabídky (např. cenová zóna + sklad) – klíč cache, sdílí ji různé zápisy téhož místa
+  label: string // čitelný název oblasti od obchodu (např. „Brno“)
+}
+
 export interface Provider {
   id: string // používá se v URL (/api/:id/…) a v klíčích cache
   name: string
+  /**
+   * Obchod s nabídkou podle místa doručení: appka se zeptá na adresu (město nebo PSČ) a předává ji jako `address`.
+   * Bez tohohle je nabídka všude stejná a `address` je undefined.
+   */
+  address?: {
+    /** Našeptávač míst (stejný jako na webu obchodu). */
+    suggest(q: string): Promise<string[]>
+    /** Ověří adresu a vrátí region; nedoručitelná/neplatná adresa → chyba s čitelnou hláškou a status 400. */
+    resolve(address: string): Promise<Region>
+  }
   /** Hlavní kategorie s akcemi v pořadí obchodu. Jádro je cachuje 24 h. */
-  tops(): Promise<Top[]>
+  tops(address?: string): Promise<Top[]>
   /** Stáhne akce jedné hlavní kategorie a rozdělí je do druhů. Musí se vejít do ~8 s. */
-  fetchPart(top: Top): Promise<FetchedPart>
+  fetchPart(top: Top, address?: string): Promise<FetchedPart>
 }

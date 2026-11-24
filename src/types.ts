@@ -25,6 +25,7 @@ export interface Group {
   topOrder: number
 }
 export interface Deals {
+  region?: string | null // oblast nabídky (obchody s akcemi podle místa doručení)
   fetchedAt: string | null
   total: number
   groups: Group[]

@@ -1,14 +1,67 @@
 // Konektor Košík.cz – neoficiální API webu (/api/front/…, stejné endpointy jako web, viz README).
 import { Session, pool } from '../../http.js'
-import type { FetchedPart, Product, Provider, Top } from '../types.js'
+import type { FetchedPart, Product, Provider, Region, Top } from '../types.js'
 import { cmpPath } from '../util.js'
 
-const api = new Session({
-  base: 'https://www.kosik.cz',
-  label: 'Kosik',
-  errorMessage: (b) => b?.context?.translatedDetail ?? b?.detail,
-  concurrency: 6, // jako prohlížeč; strom akcí Košíku potřebuje víc menších požadavků než Rohlík
-})
+const newSession = () =>
+  new Session({
+    base: 'https://www.kosik.cz',
+    label: 'Kosik',
+    errorMessage: (b) => b?.context?.translatedDetail ?? b?.detail,
+    concurrency: 6, // jako prohlížeč; strom akcí Košíku potřebuje víc menších požadavků než Rohlík
+  })
+
+/** Anonymní session bez místa doručení – jen na našeptávač adres. */
+const anon = newSession()
+
+/**
+ * Akce i ceny Košíku závisí na místě doručení (cenová zóna + sklad; např. Brno má jinou nabídku než Praha).
+ * Web ho drží v session: anonymní token (cookie X-Ksp-Token z configuration/web) + PUT cart/address.
+ * Pro každou adresu proto držíme vlastní session; token po čase vyprší, takže ji po SESSION_TTL založíme znovu.
+ */
+const SESSION_TTL = 20 * 60 * 1000
+const sessions = new Map<string, { at: number; ready: Promise<{ api: Session; region: Region }> }>()
+
+const norm = (a: string) => a.trim().replace(/\s+/g, ' ').toLowerCase()
+
+async function openSession(address: string): Promise<{ api: Session; region: Region }> {
+  const api = newSession()
+  await api.req('/api/front/configuration/web') // založí anonymní session (cookie X-Ksp-Token)
+  await api.req('/api/front/cart/address', {
+    method: 'PUT',
+    // reloadPageInfo posílá web, aby věděl, kam se po změně vrátit; bez něj API vrací 400
+    body: JSON.stringify({ address, reloadPageInfo: { type: 'product', categoryUrl: null, productUrl: '/', staticPageUrl: null } }),
+  })
+  const cfg = await api.req('/api/front/configuration/web')
+  const zone = cfg.cart?.priceZone
+  if (!zone?.id) throw Object.assign(new Error('Košík nevrátil oblast pro zadanou adresu'), { status: 502 })
+  return { api, region: { key: `z${zone.id}-w${cfg.cart?.warehouseId ?? 0}`, label: zone.customerName ?? address } }
+}
+
+/** PSČ s mezerou („602 00“) Košík potichu bere jako Prahu – mezeru v PSČ proto odstraníme. */
+export const cleanAddress = (a: string) => a.trim().replace(/\s+/g, ' ').replace(/\b(\d{3}) (\d{2})\b/g, '$1$2')
+
+function regionSession(address: string | undefined) {
+  if (!address?.trim()) throw Object.assign(new Error('Zadej místo doručení pro Košík'), { status: 400 })
+  const k = norm(cleanAddress(address))
+  const cur = sessions.get(k)
+  if (cur && Date.now() - cur.at < SESSION_TTL) return cur.ready
+  const ready = openSession(cleanAddress(address))
+  ready.catch(() => sessions.delete(k)) // neplatná adresa / výpadek se necachuje
+  sessions.set(k, { at: Date.now(), ready })
+  return ready
+}
+
+/** Spustí `fn` v session daného místa; při vypršelém tokenu (401) založí session znovu a zkusí to ještě jednou. */
+async function withRegion<T>(address: string | undefined, fn: (api: Session) => Promise<T>): Promise<T> {
+  try {
+    return await fn((await regionSession(address)).api)
+  } catch (e: any) {
+    if (e?.status !== 401) throw e
+    sessions.delete(norm(cleanAddress(address!)))
+    return fn((await regionSession(address)).api)
+  }
+}
 
 /** Druh s víc produkty než tohle se rozdělí o úroveň hlouběji (pokud má podkategorie). */
 const DEEPEN_OVER = 12
@@ -26,14 +79,14 @@ interface Node {
 }
 
 /** První stránka akcí (slug „akce/…“): podkategorie, počet a prvních pár produktů. */
-async function firstPage(slug: string): Promise<Node> {
+async function firstPage(api: Session, slug: string): Promise<Node> {
   const r = await api.req(`/api/front/page/products?slug=${encodeURIComponent(slug)}`)
   const items: any[] = r.products?.items ?? []
   return { title: r.title ?? '', total: r.products?.totalCount ?? items.length, subCategories: r.subCategories ?? [], items, cursor: r.products?.cursor ?? null }
 }
 
 /** Dostránkuje produkty uzlu přes cursor (POST /products/more). */
-async function allItems(n: Node): Promise<any[]> {
+async function allItems(api: Session, n: Node): Promise<any[]> {
   const items = [...n.items]
   let cursor = n.cursor
   while (cursor && items.length < n.total) {
@@ -82,7 +135,9 @@ export function toProduct(x: any): Product | null {
   }
 }
 
-async function fetchPart(top: Top): Promise<FetchedPart> {
+const fetchPart = (top: Top, address?: string) => withRegion(address, (api) => fetchPartIn(api, top))
+
+async function fetchPartIn(api: Session, top: Top): Promise<FetchedPart> {
   // Strom akcí Košíku: hlavní kategorie (0) → podkategorie (1, např. Sýry) → druh (2, Plátkové) → (3, Eidam).
   // Mezi podkategoriemi jsou i průřezové (XXL balení, BIO, Bez laktózy, Doplňte si špajz, Mikuláš a Vánoce…), takže
   // stejný produkt bývá ve více sourozencích. Rozdělujeme shora dolů: produkt jde do sourozence, který se s ostatními
@@ -96,7 +151,7 @@ async function fetchPart(top: Top): Promise<FetchedPart> {
   async function walk(id: number, slug: string, name: string, level: number, path: number[]): Promise<TreeNode | null> {
     if (visited.has(id)) return null
     visited.add(id)
-    const n = await firstPage(slug)
+    const n = await firstPage(api, slug)
     if (!n.total) return null
     const node: TreeNode = { id, name: name || n.title, level, path, children: [], all: new Set() }
     const deepen = level < 2 || (level === 2 && n.total > DEEPEN_OVER && Date.now() - started < DEEPEN_BUDGET)
@@ -110,7 +165,7 @@ async function fetchPart(top: Top): Promise<FetchedPart> {
     }
     // Děti pokryly všechno → produkty uzlu není potřeba stahovat (ušetří desítky požadavků u velkých kategorií).
     if (node.all.size < n.total || !n.items.every((x) => node.all.has(x.id))) {
-      for (const x of await allItems(n)) {
+      for (const x of await allItems(api, n)) {
         node.all.add(x.id)
         const p = toProduct(x)
         if (p) products.set(p.id, p)
@@ -162,7 +217,17 @@ async function fetchPart(top: Top): Promise<FetchedPart> {
 export const kosik: Provider = {
   id: 'kosik',
   name: 'Košík',
-  async tops() {
+  address: {
+    async suggest(q) {
+      if (q.trim().length < 2) return []
+      const r = await anon.req(`/api/front/address/v2/autocomplete?address=${encodeURIComponent(q.trim())}&limit=8`)
+      return (r.suggestions ?? []).map((x: any) => String(x.address))
+    },
+    async resolve(address) {
+      return (await regionSession(address)).region
+    },
+  },
+  tops: (address) => withRegion(address, async (api) => {
     // Akce mají mezi podkategoriemi i kampaně (Pivní festival, Naše značky…) – bereme jen ty, které jsou v hlavním menu
     // a patří Košíku (vendorId 1; Lékárna Dr. Max má vlastní košík). Pořadí podle stránky akcí (sezónní Vánoce jsou na konci).
     const [akce, menu] = await Promise.all([api.req('/api/front/page/products?slug=akce'), api.req('/api/front/menu/main')])
@@ -170,6 +235,6 @@ export const kosik: Provider = {
     return (akce.subCategories ?? [])
       .filter((s: any) => main.has(s.id))
       .map((s: any) => ({ id: s.id, name: s.name, ref: String(s.url).replace(/^\//, '') }))
-  },
+  }),
   fetchPart,
 }

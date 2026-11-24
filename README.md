@@ -40,9 +40,15 @@ Kliknutím na „Použít tenhle“ se volba pro danou položku zapamatuje (v `l
 
 Přepínač v hlavičce volí obchod; volba se pamatuje v `localStorage`. Košík a zapamatované volby nákupního seznamu
 jsou po obchodech (text seznamu je společný), akce se cachují zvlášť (`data/part-*.json` Rohlík, `data/kosik-*.json` Košík).
+Obchod s nabídkou podle adresy implementuje v konektoru `address` (`suggest`, `resolve` → region) a API pak dostává `?address=`.
 
 - **Rohlík** – `server/providers/rohlik/`, viz níže.
-- **Košík** – `server/providers/kosik/`. Neoficiální API webu (`https://www.kosik.cz/api/front/…`), bez přihlášení:
+- **Košík** – `server/providers/kosik/`. **Akce a ceny se liší podle místa doručení** (cenová zóna + sklad; např. Brno má
+  jiné akce než Praha), proto se appka při prvním přepnutí na Košík zeptá na město nebo PSČ (modal s našeptávačem,
+  změna přes 📍 v hlavičce, uloženo v `localStorage`). Server pro každé místo založí anonymní session jako web
+  (`configuration/web` → cookie `X-Ksp-Token`, pak `PUT cart/address {address}`) a cachuje akce zvlášť podle zóny
+  (`data/kosik-z<zóna>-w<sklad>-part-*.json`). Položky košíku appky, které v aktuální nabídce nejsou, okno košíku označí.
+  Neoficiální API webu (`https://www.kosik.cz/api/front/…`), bez přihlášení:
   `page/products?slug=akce/<kategorie>/…` vrací podkategorie, počet a prvních 10 produktů s akční i původní cenou,
   další stránky jsou přes `POST products/more {cursor, limit}`. Hlavní kategorie = podkategorie stránky akcí, které jsou
   i v hlavním menu (`menu/main`, bez Lékárny Dr. Max). Strom akcí obsahuje i průřezové podkategorie (XXL balení, BIO,
