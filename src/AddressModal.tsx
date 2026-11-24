@@ -14,7 +14,7 @@ interface Props {
 }
 
 /**
- * Místo doručení pro obchody, kde akce a ceny závisí na adrese (Košík má jiné akce v Praze a v Brně).
+ * Místo doručení pro obchody, kde akce závisí na adrese (Rohlík i Košík mají jiné akce v Praze a v Brně).
  * Našeptávač i ověření jdou přes server (/api/:obchod/address/…), stejně jako na webu obchodu stačí město nebo PSČ.
  */
 export function AddressModal({ store, current, onSave, onClose, onLeave, leaveLabel }: Props) {
@@ -108,7 +108,7 @@ export function AddressModal({ store, current, onSave, onClose, onLeave, leaveLa
           )}
         </div>
         <p className="mb-4 text-sm text-muted">
-          {store.name} má akce a ceny podle místa doručení. Stačí město nebo PSČ, stejně jako na {store.host}.
+          {store.name} má akce podle místa doručení. Stačí město nebo PSČ, stejně jako na {store.host}.
         </p>
         <form
           onSubmit={(e) => {

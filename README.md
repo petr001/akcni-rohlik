@@ -39,10 +39,17 @@ Kliknutím na „Použít tenhle“ se volba pro danou položku zapamatuje (v `l
 ## Obchody (konektory)
 
 Přepínač v hlavičce volí obchod; volba se pamatuje v `localStorage`. Košík a zapamatované volby nákupního seznamu
-jsou po obchodech (text seznamu je společný), akce se cachují zvlášť (`data/part-*.json` Rohlík, `data/kosik-*.json` Košík).
+jsou po obchodech (text seznamu je společný), akce se cachují zvlášť (`data/rohlik-*.json`, `data/kosik-*.json`).
 Obchod s nabídkou podle adresy implementuje v konektoru `address` (`suggest`, `resolve` → region) a API pak dostává `?address=`.
 
-- **Rohlík** – `server/providers/rohlik/`, viz níže.
+- **Rohlík** – `server/providers/rohlik/`, viz níže. **Akce se liší podle skladu, který místo obsluhuje** (Praha a Plzeň,
+  Brno, Hradec a Liberec, Budějovice, Ostrava a Olomouc mají každý jiný sortiment akcí – rozdíl jsou stovky produktů;
+  akční ceny jsou skoro stejné). Bez zvoleného místa Rohlík hádá podle IP, takže by všichni viděli nabídku pro místo
+  serveru – appka se proto ptá na město nebo PSČ stejně jako u Košíku. Místo se ověří přes našeptávač webu
+  (`GET /api/v3/address/autocomplete?query=` → `POST /api/v4/address/autocomplete/confirm` s hlavičkou
+  `X-Custom-SessionId` → `warehouseId`), server pak pro každý sklad drží anonymní session přepnutou přes
+  `POST /services/frontend-service/delivery-zone/set` (stačí obec a souřadnice, adresa se neukládá) a cachuje akce
+  zvlášť podle skladu (`data/rohlik-w<sklad>-part-*.json`).
 - **Košík** – `server/providers/kosik/`. **Akce a ceny se liší podle místa doručení** (cenová zóna + sklad; např. Brno má
   jiné akce než Praha), proto se appka při prvním přepnutí na Košík zeptá na město nebo PSČ (modal s našeptávačem,
   změna přes 📍 v hlavičce, uloženo v `localStorage`). Server pro každé místo založí anonymní session jako web

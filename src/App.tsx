@@ -33,6 +33,15 @@ const savedStore = () => {
 }
 
 /** Vybraný obchod; při přepnutí se celá appka přemontuje (košík, akce i stav UI jsou po obchodech). */
+/** Uložené místo doručení obchodu (localStorage), null = zatím nezadané. */
+function savedAddress(store: Store): string | null {
+  try {
+    return localStorage.getItem(storeKey(store, 'address')) || null
+  } catch {
+    return null
+  }
+}
+
 export default function App() {
   // Okno otevřené bookmarkletem (#export…) patří obchodu z adresy, ne naposledy vybranému.
   const [store, setStore] = useState<Store>(() => storeFromExportHash(location.hash) ?? savedStore() ?? DEFAULT_STORE)
@@ -87,16 +96,9 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
   const exporting = location.hash === exportHash(store) && !!window.opener
   const [progress, setProgress] = useState<string | null>(null)
 
-  // Místo doručení (Košík má akce a ceny podle adresy). Bez něj se akce nestahují a vyskočí modal.
+  // Místo doručení (Rohlík i Košík mají akce podle adresy). Bez něj se akce nestahují a vyskočí modal.
   const addressKey = storeKey(store, 'address')
-  const [address, setAddress] = useState<string | null>(() => {
-    if (!store.address) return null
-    try {
-      return localStorage.getItem(addressKey) || null
-    } catch {
-      return null
-    }
-  })
+  const [address, setAddress] = useState<string | null>(() => (store.address ? savedAddress(store) : null))
   const [askAddress, setAskAddress] = useState(false)
   const needAddress = !!store.address && !address
   const saveAddress = (a: string) => {
@@ -108,7 +110,10 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
     setDeals(null)
     setAddress(a)
   }
-  const otherStore = STORES.find((s) => s.id !== store.id && !s.address) ?? DEFAULT_STORE
+  const otherStore = STORES.find((s) => s.id !== store.id) ?? DEFAULT_STORE
+  // Zpět jde jen do obchodu, který místo nepotřebuje nebo ho už má; adresu z jiného obchodu nabídneme předvyplněnou.
+  const canLeave = !otherStore.address || !!savedAddress(otherStore)
+  const knownAddress = address ?? STORES.map((s) => (s.id !== store.id && s.address ? savedAddress(s) : null)).find(Boolean) ?? null
 
   /** Akce se stahují po hlavních kategoriích (každá je samostatný krátký požadavek). */
   const gen = useRef(0) // novější načtení (třeba po změně adresy) přebije rozběhnuté starší
@@ -455,10 +460,10 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
       {store.address && (needAddress || askAddress) && (
         <AddressModal
           store={store}
-          current={address}
+          current={knownAddress}
           onSave={saveAddress}
           onClose={address ? () => setAskAddress(false) : null}
-          onLeave={address ? null : () => onStore(otherStore)}
+          onLeave={address || !canLeave ? null : () => onStore(otherStore)}
           leaveLabel={`Zpět na ${otherStore.name}`}
         />
       )}

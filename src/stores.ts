@@ -11,7 +11,7 @@ export interface Store {
   host: string // přípona hostname, na které má bookmarklet běžet
   bookmark: string // text záložky
   search: (q: string) => string
-  /** Akce a ceny závisí na místě doručení – appka se zeptá na město/PSČ (modal) a posílá ho serveru. */
+  /** Akce (a u Košíku i ceny) závisí na místě doručení – appka se zeptá na město/PSČ (modal) a posílá ho serveru. */
   address?: boolean
   /**
    * Tělo bookmarkletu, které běží na webu obchodu (přihlášená session). K dispozici je `items` ([{id, qty, name}])
@@ -30,6 +30,7 @@ export const STORES: Store[] = [
     site: 'https://www.rohlik.cz',
     host: 'rohlik.cz',
     bookmark: 'Do košíku Rohlíku',
+    address: true,
     search: (q) => `https://www.rohlik.cz/hledat?q=${encodeURIComponent(q)}&companyId=1`,
     sync:
       `var cart='/services/frontend-service/v2/cart';` +

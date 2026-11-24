@@ -40,11 +40,8 @@ export async function scope(p: Provider, address?: string): Promise<Scope> {
   return { p, address: address.trim(), region: await p.address.resolve(address.trim()) }
 }
 
-/**
- * Klíč cache. Rohlík drží původní názvy (part-<id>), ať se po přidání dalších obchodů nestahuje znovu;
- * obchody s regiony mají cache zvlášť pro každý region (kosik-z11-w10-part-<id>).
- */
-const key = (s: Scope, k: string) => (s.p.id === 'rohlik' ? k : `${s.p.id}-${s.region ? `${s.region.key}-` : ''}${k}`)
+/** Klíč cache; obchody s regiony mají cache zvlášť pro každý region (kosik-z11-w10-part-<id>, rohlik-w8791-part-<id>). */
+const key = (s: Scope, k: string) => `${s.p.id}-${s.region ? `${s.region.key}-` : ''}${k}`
 
 export async function topCategories(s: Scope): Promise<Top[]> {
   const k = key(s, 'tops')
