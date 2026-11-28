@@ -362,7 +362,7 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
             className={`h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold transition active:scale-95 ${listMode ? 'bg-accent text-accent-ink' : 'bg-surface-2 max-md:w-9 max-md:px-0'}`}
           >
             {listMode ? (
-              '← Akce'
+              '← Zpět na akce'
             ) : (
               <span className="flex items-center justify-center gap-1.5">
                 <ListIcon className="h-5 w-5" />
