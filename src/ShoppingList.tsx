@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Group, Product } from './types'
 import { matchList, parseList, type Hit, type Match } from './listMatch'
 import { ProductCard } from './ProductCard'
@@ -29,20 +29,26 @@ baterie AAA`
 /** Pauza v psaní, po které se seznam znovu napáruje – psaní nesmí čekat na párování a překreslení karet. */
 const MATCH_DELAY = 250
 
-/** Textové pole drží rozepsaný text samo, takže znak překreslí jen jeho; `onSettled` dostane text až po pauze. */
+/**
+ * Textové pole drží rozepsaný text samo, `onSettled` ho dostane až po pauze. Psaní nesmí měnit DOM, protože na
+ * každou změnu reagují rozšíření, která stránku sledují (adblock). Proto žádné `value` ani `defaultValue` – ty React
+ * při každém znaku zapisuje do obsahu pole – a počáteční text se nastaví jen jednou přes ref.
+ */
 function ListInput({ initial, onSettled }: { initial: string; onSettled: (v: string) => void }) {
-  const [value, setValue] = useState(initial)
+  const [first] = useState(initial)
+  const fill = useCallback((el: HTMLTextAreaElement | null) => {
+    if (el) el.value = first
+  }, [first])
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   const change = (v: string) => {
-    setValue(v)
     write(LIST_KEY, v) // ukládá se hned, ať se nic neztratí při odchodu ze seznamu během pauzy
     clearTimeout(timer.current)
     timer.current = setTimeout(() => onSettled(v), MATCH_DELAY)
   }
   return (
     <textarea
-      value={value}
+      ref={fill}
       onChange={(e) => change(e.target.value)}
       placeholder={PLACEHOLDER}
       aria-label="Nákupní seznam"
