@@ -17,7 +17,8 @@ export function Img({ src, className = '' }: { src: string; className?: string }
 
   return (
     <div className={`relative overflow-hidden bg-white ${className}`}>
-      {!ok && <div className="skeleton absolute inset-0" />}
+      {/* Bez shimmeru: obrázky mimo obrazovku se (lazy) nenačtou a stovky nekonečných animací zadusily psaní v seznamu. */}
+      {!ok && <div className="absolute inset-0 bg-surface-2" />}
       <img
         ref={ref}
         src={src}
