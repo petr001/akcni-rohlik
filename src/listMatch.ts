@@ -81,10 +81,22 @@ export function parseList(text: string): Item[] {
   return out
 }
 
+/**
+ * Koncovky, které smí následovat po krátkém kmeni (do 3 písmen): pády a přídavná jména („káv-a“, „káv-ou“, „sýr-ový“).
+ * Krátký kmen jinak chytá cizí slova se stejným začátkem („kav“ → „kaviár“, „caj“ → „čajník“).
+ */
+const SHORT_REST = new Set([
+  '', 'a', 'e', 'i', 'o', 'u', 'y', 'ou', 'em', 'um', 'ech', 'ach', 'ami', 'emi', 'ich', 'ych', 'ym', 'im',
+  'ova', 'ove', 'ovy', 'ovi', 'ovou', 'oveho', 'ovych', 'ovym', 'ovk', 'ovka', 'ovky',
+  'ek', 'ky', 'ka', 'ku', 'ce', 'ci', 'ni', 'na', 'ne', 'ny',
+  'eci', 'ete', 'eti', 'etem', 'ata', 'aty', 'at', // kuř-ecí, kuř-ete, kuř-ata
+])
+
 /** Síla shody kmene se slovem: 2 = plná (jen koncovka), 1 = slabá (delší slovo se stejným začátkem), 0 = nic. */
 function strength(t: string, w: string): number {
   if (!w.startsWith(t)) return 0
   const rest = w.length - t.length
+  if (t.length <= 3 && !/\d/.test(t)) return SHORT_REST.has(w.slice(t.length)) ? 2 : 0
   if (rest <= 3) return 2
   return t.length >= 5 ? 1 : 0
 }
@@ -95,6 +107,7 @@ interface Indexed {
   name: string[]
   cat: string[]
   kind: string // kmeny vlastního názvu druhu („Sůl“, „Brambory“) – shoda celé položky s druhem je silný signál
+  kindWords: string[] // slova vlastního názvu druhu (bez nadřazené kategorie)
 }
 
 const indexCache = new WeakMap<Group[], Indexed[]>()
@@ -104,8 +117,9 @@ function index(groups: Group[]): Indexed[] {
     idx = []
     for (const g of groups) {
       const cat = words(`${g.name} ${g.parent}`)
-      const kind = words(g.name.split(' · ')[0]).map(stem).join(' ')
-      for (const p of g.products) idx.push({ p, g, name: words(p.name), cat, kind })
+      const kindWords = words(g.name.split(' · ')[0])
+      const kind = kindWords.map(stem).join(' ')
+      for (const p of g.products) idx.push({ p, g, name: words(p.name), cat, kind, kindWords })
     }
     indexCache.set(groups, idx)
   }
@@ -120,6 +134,11 @@ function score(item: Item, x: Indexed): { score: number; strong: boolean; lead: 
   let strong = false
   let flavour = false
   let lead = false
+  // Položka pokrývá celý název druhu („baterie“ → druh Baterie, „baterie aa“ taky): produkt je ta věc, i když to
+  // jeho název neříká (Košík: „Varta Longlife AA“ v druhu Baterie). Druh s více věcmi („Okurky, cukety a lilky“,
+  // „Pomeranč a mandarinka“) ani nadřazená kategorie („Elektro příslušenství“) tohle nedávají.
+  const kindCovered = x.kindWords.some((w) => !STOP.has(w)) &&
+    x.kindWords.every((w) => STOP.has(w) || item.tokens.some((t) => strength(t, w) === 2))
   item.tokens.forEach((t, k) => {
     let best = -Infinity
     let bestHead = false
@@ -141,7 +160,7 @@ function score(item: Item, x: Indexed): { score: number; strong: boolean; lead: 
     }
     // silná shoda chce slovo v názvu: buď jako hlavu, nebo kdekoli + druh („Varta Energy AAA baterie“ v Baterie…);
     // samotný druh nestačí (ZON Oranž v „Pomeranč a mandarinka“)
-    if ((bestHead && !bestFlavour) || (best > -Infinity && inCat)) strong = true
+    if ((bestHead && !bestFlavour) || (best > -Infinity && inCat) || kindCovered) strong = true
     if (bestFlavour && !inCat) flavour = true
     total += Math.max(best, 0) + (inCat ? (bestHead ? 3 : 6) : 0)
   })
