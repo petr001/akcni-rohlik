@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
-/** Délka rozbalení i sbalení sekce; stejná je i u `visibility` v `.swap-pane` (index.css). */
-export const SWAP_MS = 420
-const EASING = 'cubic-bezier(.4,0,.2,1)'
+/** Délka rozbalení i sbalení sekce. */
+export const SWAP_MS = 240
+/** Prudký rozjezd a měkký dojezd – reaguje hned po kliknutí. */
+const EASING = 'cubic-bezier(.2,.8,.2,1)'
 
 interface Props {
   open: boolean
@@ -13,8 +14,9 @@ interface Props {
 }
 
 /**
- * Sbalitelná sekce: náhled a obsah sdílejí jedno místo (v toku je jen aktivní panel), prolnou se
- * a výška obalu se animuje od staré k nové. Oba panely zůstávají namontované (žádný remount ani
+ * Sbalitelná sekce: náhled a obsah sdílejí jedno místo (v toku je jen aktivní panel). Starý panel
+ * zmizí hned (dva poloprůhledné přes sebe působily rozmazaně), nový se rychle objeví a výška obalu
+ * se animuje od staré k nové. Oba panely zůstávají namontované (žádný remount ani
  * opětovné načítání obrázků), neaktivní je `visibility: hidden` + `inert`, takže nejde fokusovat.
  */
 export function Swap({ open, id, preview, children }: Props) {

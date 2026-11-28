@@ -26,7 +26,7 @@ Dnešní stav:
 ## Návrh
 **Dorovnání scrollu.** Po kliknutí na nadpis nebo na „+N dalších“ si appka zapamatuje polohu nadpisu a po dobu animace v každém snímku posouvá stránku o rozdíl, dřív než se snímek vykreslí. Dorovnávání skončí s animací. Skončí hned, jakmile uživatel sám začne scrollovat (kolečko, dotyk, klávesy) nebo klikne na jinou sekci či kategorii. Je to vědomá výjimka z dosavadního pravidla, že kliknutí na nadpis stránkou nehýbe: nově hýbe scrollem jen proto, aby se nadpis nehnul.
 
-**Jeden pohyb.** Náhled a karty sdílejí jedno místo. Výška se mění jedním směrem od staré k nové, náhled mizí, zatímco se karty objevují. Zavírání a otevírání mají stejnou délku a křivku (dnes 0,42 s).
+**Jeden pohyb.** Náhled a karty sdílejí jedno místo. Výška se mění jedním směrem od staré k nové. Starý obsah zmizí hned a nový se krátce rozsvítí, nikdy nejsou vidět přes sebe. Zavírání a otevírání mají stejnou délku a křivku: 0,24 s, `cubic-bezier(.2,.8,.2,1)` (upraveno po vyzkoušení; původních 0,42 s s prolnutím působilo pomale a rozmazaně).
 
 **Omezený pohyb.** Při `prefers-reduced-motion` se sekce přepnou bez animace a nadpis přesto zůstane na místě.
 
