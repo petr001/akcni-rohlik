@@ -433,7 +433,6 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
                   <Fold open={!open} id={`cat-${sec.id}-preview`}>
                     <Preview
                       groups={sec.groups}
-                      onOpenSection={() => toggle(sec.id)}
                       onOpenGroup={(g, rect) => { setOrigin(rect); setOpen(g.id) }}
                     />
                   </Fold>
