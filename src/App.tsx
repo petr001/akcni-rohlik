@@ -6,7 +6,8 @@ import { CartModal } from './CartModal'
 import { About } from './About'
 import { EXPORT_TYPE, exportItems } from './bookmarklet'
 import { useCart } from './cart'
-import { Fold } from './Fold'
+import { SWAP_MS, Swap } from './Swap'
+import { holdInPlace } from './holdInPlace'
 import { CartIcon } from './CartIcon'
 import { ListIcon } from './ListIcon'
 import { Preview } from './Preview'
@@ -260,29 +261,39 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  /** Skok z chipu v liště kategorií: po skončení přechodu výšky plynule doscrolluje na sekci (jediné místo, kde se scrolluje). */
+  const jumps = useRef(0) // novější klik na chip nebo nadpis ruší dřívější skok
+  /** Skok z chipu v liště kategorií: po skončení animace výšky plynule doscrolluje na sekci. */
   const scrollWhenDone = (id: number) => {
-    const body = document.getElementById(`cat-${id}-body`)
+    const my = ++jumps.current
+    const from = window.scrollY
     let done = false
     const go = () => {
-      if (done) return
+      if (done || my !== jumps.current) return
       done = true
-      body?.removeEventListener('transitionend', onEnd)
       document.getElementById(`cat-${id}`)?.scrollIntoView({
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
         block: 'start',
       })
     }
-    const onEnd = (e: TransitionEvent) => e.target === body && e.propertyName === 'grid-template-rows' && go()
-    body?.addEventListener('transitionend', onEnd)
+    // animace spouští až překreslení po změně stavu, proto o snímek později
+    requestAnimationFrame(() => {
+      if (my !== jumps.current) return
+      // Swap během změření výšek stránku krátce zkrátí a prohlížeč zarazí scroll; teď už animace drží původní výšku
+      window.scrollTo({ top: from, behavior: 'instant' })
+      const running = document.querySelector(`#cat-${id} > .swap`)?.getAnimations() ?? []
+      Promise.all(running.map((a) => a.finished)).then(go, () => {}) // zrušenou animaci dořeší pojistka
+    })
     setTimeout(go, 800) // pojistka
   }
   const toggle = (id: number) => {
-    setOpenSection(openSection === id ? null : id) // otevření sekce stránku neposouvá
+    // kliknutá sekce zůstane na místě, i když se nad ní zavírá jiná (scroll se po dobu animace dorovnává)
+    jumps.current++
+    holdInPlace(document.getElementById(`cat-${id}`)!, SWAP_MS)
+    setOpenSection(openSection === id ? null : id)
   }
   const jump = (id: number) => {
+    scrollWhenDone(id) // před změnou stavu, ať si zapamatuje současný scroll
     setOpenSection(id)
-    scrollWhenDone(id)
   }
   const groupCount = sections.reduce((n, s) => n + s.groups.length, 0)
 
@@ -467,23 +478,26 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
                     </button>
                   </h2>
                 )}
-                {sec.name && (
-                  <Fold open={!open} id={`cat-${sec.id}-preview`}>
-                    <Preview
-                      groups={sec.groups}
-                      all={previewAll}
-                      onOpenSection={() => toggle(sec.id)}
-                      onOpenGroup={(g, rect) => { setOrigin(rect); setOpen(g.id) }}
-                    />
-                  </Fold>
-                )}
-                <Fold open={open} id={`cat-${sec.id}-body`}>
+                <Swap
+                  open={open}
+                  id={`cat-${sec.id}`}
+                  preview={
+                    sec.name && (
+                      <Preview
+                        groups={sec.groups}
+                        all={previewAll}
+                        onOpenSection={() => toggle(sec.id)}
+                        onOpenGroup={(g, rect) => { setOrigin(rect); setOpen(g.id) }}
+                      />
+                    )
+                  }
+                >
                   <div className="grid grid-cols-2 gap-3.5 px-2 pb-5 pt-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] sm:gap-4">
                     {cardsOf(sec.groups).map(({ g, tone, first }) => (
                       <GroupCard key={g.id} group={g} tone={tone} first={first} inCart={cart.quantities[topDeal(g).id] ?? 0} added={addedId === topDeal(g).id} onAdd={add} onRemove={remove} onOpen={(rect) => { setOrigin(rect); setOpen(g.id) }} />
                     ))}
                   </div>
-                </Fold>
+                </Swap>
               </section>
             )
           })}
