@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Group, Product } from './types'
 import { matchList, parseList, type Hit, type Match } from './listMatch'
 import { ProductCard } from './ProductCard'
@@ -26,6 +26,32 @@ pomeranče, mandarinky
 - cukety
 baterie AAA`
 
+/** Pauza v psaní, po které se seznam znovu napáruje – psaní nesmí čekat na párování a překreslení karet. */
+const MATCH_DELAY = 250
+
+/** Textové pole drží rozepsaný text samo, takže znak překreslí jen jeho; `onSettled` dostane text až po pauze. */
+function ListInput({ initial, onSettled }: { initial: string; onSettled: (v: string) => void }) {
+  const [value, setValue] = useState(initial)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const change = (v: string) => {
+    setValue(v)
+    write(LIST_KEY, v) // ukládá se hned, ať se nic neztratí při odchodu ze seznamu během pauzy
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => onSettled(v), MATCH_DELAY)
+  }
+  return (
+    <textarea
+      value={value}
+      onChange={(e) => change(e.target.value)}
+      placeholder={PLACEHOLDER}
+      aria-label="Nákupní seznam"
+      rows={10}
+      className="w-full resize-y rounded-2xl border border-line bg-surface p-3.5 text-[15px] leading-relaxed shadow-card placeholder:text-muted lg:min-h-[60vh]"
+    />
+  )
+}
+
 interface Props {
   store: Store
   groups: Group[]
@@ -43,10 +69,6 @@ export function ShoppingList({ store, groups, quantities, addedId, onAdd, onRemo
   const [picks, setPicks] = useState<Record<string, number>>(() => read(PICKS_KEY, {}))
   const matches = useMemo(() => matchList(parseList(text), groups, picks), [text, groups, picks])
 
-  const changeText = (v: string) => {
-    setText(v)
-    write(LIST_KEY, v)
-  }
   const choose = (m: Match, p: Product | null) => {
     const next = { ...picks }
     if (p) next[m.item.key] = p.id
@@ -56,17 +78,17 @@ export function ShoppingList({ store, groups, quantities, addedId, onAdd, onRemo
   }
 
   const found = matches.filter((m) => !m.weak && m.best)
+  // klíč řádku podle položky (ne pořadí), ať vložený řádek nepřemontuje všechny pod sebou
+  const seen = new Map<string, number>()
+  const rowKey = (key: string) => {
+    const n = seen.get(key) ?? 0
+    seen.set(key, n + 1)
+    return `${key}#${n}`
+  }
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(260px,340px)_1fr] lg:items-start">
       <div className="lg:sticky lg:top-24">
-        <textarea
-          value={text}
-          onChange={(e) => changeText(e.target.value)}
-          placeholder={PLACEHOLDER}
-          aria-label="Nákupní seznam"
-          rows={10}
-          className="w-full resize-y rounded-2xl border border-line bg-surface p-3.5 text-[15px] leading-relaxed shadow-card placeholder:text-muted lg:min-h-[60vh]"
-        />
+        <ListInput initial={text} onSettled={setText} />
         <p className="mt-2 text-xs text-muted">
           Jedna položka na řádek nebo oddělené čárkou. Párují se jen produkty v akci; zvolená alternativa se zapamatuje.
         </p>
@@ -82,8 +104,8 @@ export function ShoppingList({ store, groups, quantities, addedId, onAdd, onRemo
 
       <div className="min-w-0 space-y-4">
         {matches.length === 0 && <p className="py-10 text-center text-muted">Vlož seznam vlevo – položky se napárují na akce hned.</p>}
-        {matches.map((m, i) => (
-          <Row key={`${i}-${m.item.key}`} store={store} m={m} quantities={quantities} addedId={addedId} onAdd={onAdd} onRemove={onRemove} onChoose={(p) => choose(m, p)} />
+        {matches.map((m) => (
+          <Row key={rowKey(m.item.key)} store={store} m={m} quantities={quantities} addedId={addedId} onAdd={onAdd} onRemove={onRemove} onChoose={(p) => choose(m, p)} />
         ))}
       </div>
     </div>

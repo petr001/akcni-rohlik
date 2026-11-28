@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { Product } from './types'
 import { kc, pct, till } from './format'
 import { Img } from './Img'
@@ -11,7 +12,8 @@ interface Props {
   onRemove: (p: Product) => void
 }
 
-export function ProductCard({ p, inCart, added, onAdd, onRemove }: Props) {
+/** memo: v nákupním seznamu jsou karet stovky a při úpravě seznamu se většina nemění. */
+export const ProductCard = memo(function ProductCard({ p, inCart, added, onAdd, onRemove }: Props) {
   return (
     <div className="flex flex-col rounded-2xl bg-surface p-2.5 shadow-card">
       <div className="relative">
@@ -31,4 +33,4 @@ export function ProductCard({ p, inCart, added, onAdd, onRemove }: Props) {
       </div>
     </div>
   )
-}
+})

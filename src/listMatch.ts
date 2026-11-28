@@ -171,14 +171,33 @@ function score(item: Item, x: Indexed): { score: number; strong: boolean; lead: 
 
 const byRank = (a: Hit, b: Hit) => +b.strong - +a.strong || b.score - a.score || b.p.discount - a.p.discount
 
-export function matchItem(item: Item, groups: Group[], picks: Record<string, number> = {}, ctx?: Set<number>, max = 8): Match {
-  const hits: Hit[] = []
-  for (const x of index(groups)) {
-    const r = score(item, x)
-    // kontext řádku (viz matchList): mimo kategorii sousedů je shoda jen slabá
-    if (r) hits.push({ p: x.p, g: x.g, score: r.score, strong: r.strong && (!ctx || ctx.has(x.g.topId)), lead: r.lead })
+/**
+ * Ohodnocené shody položky. Spočítat je znamená projít celou nabídku, přitom při úpravě seznamu se mění
+ * jen jeden řádek – ostatní se berou z paměti (platí jen pro dané akce; strop kvůli rozepsaným slovům).
+ */
+const hitCache = new WeakMap<Group[], Map<string, { all: Hit[]; ranked: Hit[] }>>()
+const CACHE_LIMIT = 500
+function hitsOf(item: Item, groups: Group[]) {
+  let cache = hitCache.get(groups)
+  if (!cache) hitCache.set(groups, (cache = new Map()))
+  const id = `${item.key}|${item.forms.join(' ')}` // na ničem jiném ze záznamu položky skóre nezávisí
+  let hits = cache.get(id)
+  if (!hits) {
+    const all: Hit[] = []
+    for (const x of index(groups)) {
+      const r = score(item, x)
+      if (r) all.push({ p: x.p, g: x.g, score: r.score, strong: r.strong, lead: r.lead })
+    }
+    if (cache.size >= CACHE_LIMIT) cache.clear()
+    cache.set(id, (hits = { all, ranked: [...all].sort(byRank) }))
   }
-  hits.sort(byRank)
+  return hits
+}
+
+export function matchItem(item: Item, groups: Group[], picks: Record<string, number> = {}, ctx?: Set<number>, max = 8): Match {
+  const { all, ranked } = hitsOf(item, groups)
+  // kontext řádku (viz matchList): mimo kategorii sousedů je shoda jen slabá
+  const hits = ctx ? all.map((h) => (h.strong && !ctx.has(h.g.topId) ? { ...h, strong: false } : h)).sort(byRank) : ranked
   // zapamatovaná volba vyhrává, pokud je produkt pořád v akci (i když by ho skóre jinak nenašlo)
   const pickId = picks[item.key]
   const pick = pickId === undefined ? undefined : index(groups).find((x) => x.p.id === pickId)
@@ -186,8 +205,8 @@ export function matchItem(item: Item, groups: Group[], picks: Record<string, num
   const best = pickedHit ?? hits[0] ?? null
   // alternativy: nejdřív další silné shody ze stejného druhu jako vítěz, pak ostatní podle pořadí
   const rest = hits.filter((h) => h.p.id !== best?.p.id)
-  const same = rest.filter((h) => h.g.id === best?.g.id && h.strong === best.strong)
-  const alts = [...same, ...rest.filter((h) => !same.includes(h))].slice(0, max)
+  const same = (h: Hit) => h.g.id === best?.g.id && h.strong === best.strong
+  const alts = [...rest.filter(same), ...rest.filter((h) => !same(h))].slice(0, max)
   return { item, best, alts, weak: !pickedHit && !best?.strong, picked: !!pickedHit }
 }
 
