@@ -24,6 +24,16 @@ try {
 } catch {}
 
 const STORE_KEY = 'fast-rohlik:store'
+
+/** Náhled sbalených sekcí: všechny druhy (víc řádků) vs. jeden řádek + „+N dalších“. Společné pro všechny obchody. */
+const PREVIEW_ALL_KEY = 'fast-rohlik:preview-all'
+const savedPreviewAll = () => {
+  try {
+    return localStorage.getItem(PREVIEW_ALL_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
 const savedStore = () => {
   try {
     return storeById(localStorage.getItem(STORE_KEY))
@@ -68,6 +78,14 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
   const [query, setQuery] = useState('')
   const [openSection, setOpenSection] = useState<number | null>(null) // accordion: nejvýš jedna otevřená, po načtení vše sbalené
   const [loading, setLoading] = useState(false)
+  const [previewAll, setPreviewAll] = useState(savedPreviewAll)
+  const togglePreviewAll = () => {
+    const next = !previewAll
+    try {
+      localStorage.setItem(PREVIEW_ALL_KEY, next ? '1' : '0')
+    } catch {}
+    setPreviewAll(next)
+  }
   const [listMode, setListMode] = useState(() => location.hash === '#seznam') // nákupní seznam místo mřížky druhů
   const [showCart, setShowCart] = useState(false)
   const [about, setAbout] = useState(() => location.hash === ABOUT_HASH)
@@ -364,6 +382,26 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
               )}
             </div>
           )}
+          {!listMode && (
+            <button
+              role="switch"
+              aria-checked={previewAll}
+              onClick={togglePreviewAll}
+              aria-label="Ve sbalených sekcích ukázat všechny druhy"
+              title={previewAll ? 'Sbalené sekce ukazují všechny druhy' : 'Sbalené sekce ukazují jen jeden řádek'}
+              className="group flex h-9 shrink-0 items-center gap-2 rounded-full bg-surface-2 pl-2 pr-3 text-sm font-semibold transition active:scale-95"
+            >
+              <span
+                aria-hidden
+                className={`relative h-5 w-9 rounded-full transition-colors duration-200 ${previewAll ? 'bg-accent' : 'bg-muted/50'}`}
+              >
+                <span
+                  className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-card transition-transform duration-200 ${previewAll ? 'translate-x-4' : ''}`}
+                />
+              </span>
+              <span aria-hidden>Vše</span>
+            </button>
+          )}
           {cart.count > 0 && (
             <button onClick={() => setShowCart(true)} className="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-bold text-accent-ink transition active:scale-95 md:order-last" aria-label="Otevřít košík">
               <CartIcon className="h-5 w-5" />
@@ -433,6 +471,8 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
                   <Fold open={!open} id={`cat-${sec.id}-preview`}>
                     <Preview
                       groups={sec.groups}
+                      all={previewAll}
+                      onOpenSection={() => toggle(sec.id)}
                       onOpenGroup={(g, rect) => { setOrigin(rect); setOpen(g.id) }}
                     />
                   </Fold>

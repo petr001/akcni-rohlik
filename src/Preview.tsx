@@ -1,16 +1,43 @@
-import { topDeal, type Group } from './types'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { subgroups, topDeal, type Group } from './types'
 import { kc, pct } from './format'
+
+export const PREVIEW_COUNT = 6
 
 interface Props {
   groups: Group[]
+  /** true = všechny druhy zalomené do více řádků; false = jeden řádek s největšími slevami + „+N dalších“ */
+  all: boolean
   onOpenGroup: (g: Group, rect: DOMRect) => void
+  onOpenSection: () => void
 }
 
-/** Kompaktní textový náhled sbalené sekce: všechny druhy jako malé dlaždice, zalomené do více řádků. */
-export function Preview({ groups, onOpenGroup }: Props) {
+/** Kompaktní textový náhled sbalené sekce: buď všechny druhy, nebo druhy s největší slevou + „+N dalších“ (jediná zbývající položka se ukáže rovnou). */
+export function Preview({ groups, all, onOpenGroup, onOpenSection }: Props) {
+  const grid = useRef<HTMLDivElement>(null)
+  const [cols, setCols] = useState(2)
+  // Počet sloupců se čte z vykreslené mřížky, aby limit dlaždic odpovídal řádku (první řádek = dlaždice + „+N“).
+  useLayoutEffect(() => {
+    const el = grid.current!
+    const read = () => setCols(getComputedStyle(el).gridTemplateColumns.split(' ').length)
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const base = Math.max(PREVIEW_COUNT, cols - 1)
+  const limit = all || groups.length === base + 1 ? groups.length : base
+  // Reprezentanti pokrývají různé podskupiny: z každé podskupiny postupně první, druhá… (kolo za kolem),
+  // výsledek se vrátí v pořadí „z regálu“.
+  const subs = subgroups(groups)
+  const picked = new Set<Group>()
+  for (let round = 0; picked.size < limit && round < groups.length; round++)
+    for (const sub of subs) if (picked.size < limit && sub.groups[round]) picked.add(sub.groups[round])
+  const top = groups.filter((g) => picked.has(g))
+  const more = groups.length - top.length
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 px-2 pb-4 pt-2">
-      {groups.map((g) => {
+    <div ref={grid} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 px-2 pb-4 pt-2">
+      {top.map((g) => {
         const rep = topDeal(g)
         return (
           <button
@@ -37,6 +64,14 @@ export function Preview({ groups, onOpenGroup }: Props) {
           </button>
         )
       })}
+      {more > 0 && (
+        <button
+          onClick={onOpenSection}
+          className="flex items-center justify-center rounded-xl border-2 border-dashed border-line px-2.5 py-2 text-sm font-bold text-muted transition hover:border-accent hover:text-accent active:scale-95"
+        >
+          +{more} dalších
+        </button>
+      )}
     </div>
   )
 }
