@@ -67,8 +67,8 @@ async function withRegion<T>(address: string | undefined, fn: (api: Session) => 
 const DEEPEN_OVER = 12
 /** Zahloubení je „nice to have“: po tomto čase (ms od začátku stahování kategorie) se už nedělá. */
 const DEEPEN_BUDGET = 2500
-/** Stránka produktů (víc API nedovolí bez zbytečných požadavků; web používá 10–30). */
-const PAGE = 100
+/** Stránka produktů – 50 je maximum API (vyšší limit vrací chybu); web používá 10–30. */
+const PAGE = 50
 
 interface Node {
   title: string
