@@ -15,7 +15,7 @@ export interface Store {
   address?: boolean
   /**
    * Tělo bookmarkletu, které běží na webu obchodu (přihlášená session). K dispozici je `items` ([{id, qty, name}])
-   * a `say(text)`; musí nastavit `done`/`fail`. Doplní jen chybějící kusy, takže opakované spuštění nic nezdvojí.
+   * a `say(text)`; musí nastavit `done`/`fail` (jména nevložených dá do `bad`). Doplní jen chybějící kusy, takže opakované spuštění nic nezdvojí.
    * Píše se na jeden řádek se středníky (bookmarky odstraňují zalomení).
    */
   sync: string
@@ -40,7 +40,7 @@ export const STORES: Store[] = [
       `say('Přidávám '+(i+1)+'/'+items.length+': '+it.name);` +
       `if(need<=0){done++;continue}` +
       `var r=await fetch(cart,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({actionId:null,productId:it.id,quantity:need,recipeId:null,source:'true:Shopping Lists'})});` +
-      `if(r.ok)done++;else fail++}`,
+      `if(r.ok)done++;else{fail++;bad.push(it.name)}}`,
   },
   {
     id: 'kosik',
@@ -53,20 +53,20 @@ export const STORES: Store[] = [
     address: true,
     search: (q) => `https://www.kosik.cz/vyhledavani?search=${encodeURIComponent(q)}`,
     // Web Košíku nastavuje množství produktu v košíku přes PUT /api/front/cart/product/:id {quantity}.
-    // Strukturu odpovědi GET /api/front/cart neznáme přesně, proto v ní hledáme objekty s číselným id a quantity.
+    // GET /api/front/cart vrací shoppingCartProducts: [{product: {id, …}, quantity}].
+    // PUT u vyprodaného zboží neselže, ale nic nevloží → na konci košík přečteme znovu a co chybí, hlásíme.
     sync:
       `var api='/api/front/';var h={Accept:'application/json','Content-Type':'application/json'};` +
-      `var cr=await fetch(api+'cart',{credentials:'include',headers:h});` +
+      `var load=async function(){var cr=await fetch(api+'cart',{credentials:'include',headers:h});` +
       `if(cr.status===401)throw new Error('nejsi přihlášený na kosik.cz');` +
-      `var cur=await cr.json();var have={};` +
-      `(function w(o){if(Array.isArray(o)){o.forEach(w);return}if(!o||typeof o!=='object')return;` +
-      `if(typeof o.id==='number'&&typeof o.quantity==='number')have[o.id]=Math.max(have[o.id]||0,o.quantity);` +
-      `for(var k in o)w(o[k])})(cur);` +
+      `var m={};((await cr.json()).shoppingCartProducts||[]).forEach(function(x){if(x&&x.product)m[x.product.id]=x.quantity||0});return m};` +
+      `var have=await load();` +
       `for(var i=0;i<items.length;i++){var it=items[i];` +
       `say('Přidávám '+(i+1)+'/'+items.length+': '+it.name);` +
-      `if((have[it.id]||0)>=it.qty){done++;continue}` +
-      `var r=await fetch(api+'cart/product/'+it.id,{method:'PUT',credentials:'include',headers:h,body:JSON.stringify({quantity:it.qty})});` +
-      `if(r.ok)done++;else fail++}`,
+      `if((have[it.id]||0)>=it.qty)continue;` +
+      `await fetch(api+'cart/product/'+it.id,{method:'PUT',credentials:'include',headers:h,body:JSON.stringify({quantity:it.qty})})}` +
+      `have=await load();` +
+      `items.forEach(function(it){if((have[it.id]||0)>=it.qty)done++;else{fail++;bad.push(it.name)}});`,
   },
 ]
 

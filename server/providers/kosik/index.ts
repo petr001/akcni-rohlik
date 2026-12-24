@@ -117,6 +117,9 @@ export function toProduct(x: any): Product | null {
   const original = x.recommendedPrice ?? 0
   if (!sale || !original || original <= sale) return null // jen skutečné akce
   if (Array.isArray(x.availability) && !x.availability.some((a: any) => a.quantity > 0)) return null
+  // Vyprodané produkty („Vyprodáno“ na webu) mají maxInCart 0 – do košíku je vložit nejde.
+  const max = x.limitInCart ?? x.maxInCart
+  if (max === 0) return null
   const q = x.productQuantity
   return {
     id: x.id,
@@ -131,7 +134,7 @@ export function toProduct(x: any): Product | null {
     unitPrice: x.pricePerUnit?.price ?? 0,
     validTill: parseTill(x.actionLabel),
     badge: null,
-    maxAmount: x.limitInCart ?? x.maxInCart ?? 99,
+    maxAmount: max ?? 99,
   }
 }
 
