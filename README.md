@@ -20,6 +20,17 @@ Otevři http://localhost:5173. Druhy jsou seskupené do sekcí (accordion: otev�
 celé první načtení ~30–60 s) a cachují se na 6 hodin do `data/` (v gitu ignorováno).
 Tlačítko „Obnovit“ vynutí nové stažení.
 
+## Reálné slevy
+
+Po otevření složky se u produktů ukáže štítek podle historie cen z [Hlídače shopů](https://www.hlidacshopu.cz/metodika/):
+*Reálně −25 %*, *Běžná cena*, *Nedávno stejná cena*, *Nedávno levnější* nebo *Dražší než obvykle* (ceny jsou v bublině).
+Hlídač počítá slevu z nejnižší ceny za 30 dní před akcí, jinak z nejčastější ceny za 90 dní. Štítek chybí, když produkt nezná
+nebo má jinou cenu než appka (ceny závisí na místě doručení).
+
+`POST /api/<obchod>/real-discounts {paths}` (`server/hlidac.ts`) se ptá `https://api.hlidacshopu.cz/v2/detail?url=` jen na
+produkty z otevřené složky, nejvýš 4 souběžně, a výsledky drží 6 h v `data/hlidac-<obchod>.json`. API není zdokumentované
+a může se změnit; při výpadku štítky jen chybí.
+
 ## Nákupní seznam
 
 Tlačítko „Nákupní seznam“ (nebo `#seznam` v URL) přepne na textové pole, kam vložíš nákupní seznam. Každá položka
@@ -62,7 +73,7 @@ Obchod s nabídkou podle adresy implementuje v konektoru `address` (`suggest`, `
   Doplňte si špajz, Mikuláš a Vánoce…), proto se produkt mezi sourozenci přiřadí tomu, který se s ostatními překrývá
   nejméně, a v něm dál do nejhlubšího uzlu. Největší kategorie (Trvanlivé) se stahuje ~10 s.
 
-**Nový obchod:** složka `server/providers/<id>/` s objektem typu `Provider` (`server/providers/types.ts`: `tops()` =
+**Nový obchod:** složka `server/providers/<id>/` s objektem typu `Provider` (`server/providers/types.ts`: `site` = kořen webu, `tops()` =
 hlavní kategorie, `fetchPart(top)` = druhy s produkty), registrace v `server/providers/index.ts` a záznam v `src/stores.ts`
 (texty, adresa webu, kód bookmarkletu pro doplnění košíku). Cache, API (`/api/<id>/deals`) i frontend jsou společné.
 

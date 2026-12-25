@@ -524,7 +524,7 @@ function StoreApp({ store, onStore }: { store: Store; onStore: (s: Store) => voi
         <CartModal store={store} lines={cart.lines} total={cart.total} inDeals={inDeals} onQty={cart.setQty} onClear={() => { cart.clear(); setShowCart(false) }} onClose={() => setShowCart(false)} />
       )}
       {openGroup && (
-        <Folder group={openGroup} query={query} origin={origin} quantities={cart.quantities} addedId={addedId} onAdd={add} onRemove={remove} onClose={closeFolder} />
+        <Folder storeId={store.id} group={openGroup} query={query} origin={origin} quantities={cart.quantities} addedId={addedId} onAdd={add} onRemove={remove} onClose={closeFolder} />
       )}
     </div>
   )

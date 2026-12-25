@@ -119,6 +119,7 @@ async function fetchPartIn(api: Session, top: Top): Promise<FetchedPart> {
     if (!sale || !original || original <= sale) continue // jen skutečné akce
     const product: Product = {
       id: pid,
+      path: `/${pid}`,
       name: c.name,
       brand: c.brand ?? null,
       image: c.image?.path ?? '',
@@ -155,6 +156,7 @@ async function fetchPartIn(api: Session, top: Top): Promise<FetchedPart> {
 export const rohlik: Provider = {
   id: 'rohlik',
   name: 'Rohlík',
+  site: 'https://www.rohlik.cz',
   address: {
     async suggest(q) {
       if (q.trim().length < 2) return []

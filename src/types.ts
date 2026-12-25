@@ -1,5 +1,6 @@
 export interface Product {
   id: number
+  path?: string // cesta na webu obchodu; v košíku uloženém starší verzí chybí
   name: string
   brand: string | null
   image: string
@@ -12,6 +13,13 @@ export interface Product {
   validTill: string | null
   badge: string | null
   maxAmount: number
+}
+/** Ceny podle Hlídače shopů (viz server/hlidac.ts). */
+export interface RealDiscount {
+  price: number
+  real: number
+  min: number | null
+  common: number | null
 }
 export interface Group {
   id: number

@@ -3,17 +3,22 @@ import type { Product } from './types'
 import { kc, pct, till } from './format'
 import { Img } from './Img'
 import { CartControls } from './CartControls'
+import type { RealLabel } from './realDiscount'
+
+const TONE = { good: 'bg-accent-soft text-accent', neutral: 'bg-surface-2 text-muted', bad: 'bg-surface-2 text-warn' }
 
 interface Props {
   p: Product
   inCart: number
   added: boolean
+  /** Štítek reálné slevy (jen ve složce); null = nenačtený nebo neznámý, místo pro něj zůstává, ať karta neposkočí. */
+  real?: RealLabel | null
   onAdd: (p: Product) => void
   onRemove: (p: Product) => void
 }
 
 /** memo: v nákupním seznamu jsou karet stovky a při úpravě seznamu se většina nemění. */
-export const ProductCard = memo(function ProductCard({ p, inCart, added, onAdd, onRemove }: Props) {
+export const ProductCard = memo(function ProductCard({ p, inCart, added, real, onAdd, onRemove }: Props) {
   return (
     <div className="flex flex-col rounded-2xl bg-surface p-2.5 shadow-card">
       <div className="relative">
@@ -30,6 +35,15 @@ export const ProductCard = memo(function ProductCard({ p, inCart, added, onAdd, 
         <div className="whitespace-nowrap text-xs text-muted">
           <s>{kc(p.originalPrice)}</s> {till(p.validTill)}
         </div>
+        {real !== undefined && (
+          <div className="mt-1.5 h-5">
+            {real && (
+              <span title={real.title} className={`fade inline-block whitespace-nowrap rounded-full px-2 text-[11px] font-bold leading-5 ${TONE[real.tone]}`}>
+                {real.text}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

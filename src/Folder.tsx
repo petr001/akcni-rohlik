@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Group, Product } from './types'
 import { ProductCard } from './ProductCard'
 import { norm } from './format'
+import { realLabel, useRealDiscounts } from './realDiscount'
 
 interface Props {
+  storeId: string
   group: Group
   query: string
   origin: DOMRect | null
@@ -15,7 +17,7 @@ interface Props {
 }
 
 /** „Složka“ jako na iPhonu: roste z místa karty, pozadí se rozmaže. */
-export function Folder({ group, query, origin, quantities, addedId, onAdd, onRemove, onClose }: Props) {
+export function Folder({ storeId, group, query, origin, quantities, addedId, onAdd, onRemove, onClose }: Props) {
   const [closing, setClosing] = useState(false)
   const close = useCallback(() => {
     setClosing(true)
@@ -40,6 +42,10 @@ export function Folder({ group, query, origin, quantities, addedId, onAdd, onRem
       ? group.products.filter((p) => norm(p.name).includes(q))
       : group.products
 
+  const found = useRealDiscounts(storeId, products)
+  // stálé objekty štítků, ať se při přidání do košíku nepřekreslují všechny karty (ProductCard je memo)
+  const labels = useMemo(() => new Map(group.products.map((p) => [p.id, realLabel(p, found[p.path ?? ''])])), [group, found])
+
   const dx = origin ? origin.left + origin.width / 2 - innerWidth / 2 : 0
   const dy = origin ? origin.top + origin.height / 2 - innerHeight / 2 : 24
 
@@ -61,6 +67,10 @@ export function Folder({ group, query, origin, quantities, addedId, onAdd, onRem
             <p className="text-sm text-muted">
               {group.parent && `${group.parent} · `}
               {products.length === group.products.length ? products.length : `${products.length} z ${group.products.length}`} v akci
+              {' · '}
+              <a href="https://www.hlidacshopu.cz/metodika/" target="_blank" rel="noreferrer" className="hover:underline">
+                reálná sleva podle Hlídače shopů
+              </a>
             </p>
           </div>
           <button onClick={close} className="grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-lg transition active:scale-90" aria-label="Zavřít">
@@ -69,7 +79,7 @@ export function Folder({ group, query, origin, quantities, addedId, onAdd, onRem
         </div>
         <div className="grid grid-cols-2 gap-3 overflow-y-auto overscroll-contain p-4 pt-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
           {products.map((p) => (
-            <ProductCard key={p.id} p={p} inCart={quantities[p.id] ?? 0} added={addedId === p.id} onAdd={onAdd} onRemove={onRemove} />
+            <ProductCard key={p.id} p={p} inCart={quantities[p.id] ?? 0} added={addedId === p.id} real={labels.get(p.id) ?? null} onAdd={onAdd} onRemove={onRemove} />
           ))}
         </div>
       </div>

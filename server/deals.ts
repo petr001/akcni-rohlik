@@ -20,7 +20,7 @@ export interface Deals {
 }
 
 /** Verze formátu cache – stará cache se stáhne znovu. */
-const SCHEMA = 2
+const SCHEMA = 3
 
 const HOUR = 60 * 60 * 1000
 const TTL = 6 * HOUR // akce se stahují nejvýš jednou za 6 h

@@ -123,6 +123,7 @@ export function toProduct(x: any): Product | null {
   const q = x.productQuantity
   return {
     id: x.id,
+    path: x.url ?? '',
     name: x.name,
     brand: x.brand?.name ?? null,
     image: (x.image ?? '').replace('WIDTHxHEIGHT', '300x300'),
@@ -220,6 +221,7 @@ async function fetchPartIn(api: Session, top: Top): Promise<FetchedPart> {
 export const kosik: Provider = {
   id: 'kosik',
   name: 'Košík',
+  site: 'https://www.kosik.cz',
   address: {
     async suggest(q) {
       if (q.trim().length < 2) return []

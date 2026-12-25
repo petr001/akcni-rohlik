@@ -3,6 +3,7 @@
 
 export interface Product {
   id: number // id produktu v daném obchodě (unikátní jen v rámci obchodu)
+  path: string // cesta produktu na webu obchodu (/123, /p123-nazev) – podle ní ho hledá Hlídač shopů
   name: string
   brand: string | null
   image: string
@@ -54,6 +55,7 @@ export interface Region {
 export interface Provider {
   id: string // používá se v URL (/api/:id/…) a v klíčích cache
   name: string
+  site: string // kořen webu obchodu bez lomítka na konci
   /**
    * Obchod s nabídkou podle místa doručení: appka se zeptá na adresu (město nebo PSČ) a předává ji jako `address`.
    * Bez tohohle je nabídka všude stejná a `address` je undefined.

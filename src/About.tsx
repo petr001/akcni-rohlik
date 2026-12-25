@@ -60,6 +60,14 @@ export function About({ onClose }: { onClose: () => void }) {
         kosik.cz (<code>/api/front/…</code>): stránku akcí, stránkování produktů a nastavení množství v košíku.
       </p>
 
+      <h2 className="mb-3 mt-8 text-xl font-extrabold">Reálné slevy</h2>
+      <p className="mb-3 text-sm text-muted">
+        Štítky ve složkách porovnávají akční cenu s historií cen z neziskového projektu{' '}
+        <a href="https://www.hlidacshopu.cz/" target="_blank" rel="noreferrer" className="font-bold text-accent hover:underline">Hlídač shopů</a>
+        . Slevu počítá z nejnižší ceny za 30 dní před akcí, jinak z nejčastější ceny za 90 dní. Štítek chybí, když Hlídač
+        produkt nezná nebo u něj má jinou cenu než appka.
+      </p>
+
       <h2 className="mb-3 mt-8 text-xl font-extrabold">Upozornění</h2>
       <p className="text-sm text-muted">
         API Rohlíku ani Košíku není oficiální a může se kdykoli změnit. Podmínky Rohlíku povolují využití jen k lepšímu

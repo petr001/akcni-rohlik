@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { buildPart, getDeals, scope, topCategories } from './deals.js'
+import { MAX_PATHS, realDiscounts } from './hlidac.js'
 import { providers } from './providers/index.js'
 
 /**
@@ -45,6 +46,13 @@ app.get('/:provider/address/check', async (c) => {
 app.get('/:provider/deals', async (c) => {
   const s = await scope(provider(c.req.param('provider')), c.req.query('address'))
   return c.json(await getDeals(s, c.req.query('refresh') === '1'))
+})
+// Reálné slevy z Hlídače shopů pro produkty z otevřené složky: { paths: ["/123", …] }.
+app.post('/:provider/real-discounts', async (c) => {
+  const p = provider(c.req.param('provider'))
+  const paths = (await c.req.json().catch(() => null))?.paths
+  if (!Array.isArray(paths) || paths.length > MAX_PATHS) return c.json({ error: 'Neplatný seznam produktů' }, 400)
+  return c.json(await realDiscounts(p, paths.filter((x) => typeof x === 'string' && /^\/[\w-]{1,200}$/.test(x))))
 })
 app.post('/:provider/deals/part/:id', async (c) => {
   const s = await scope(provider(c.req.param('provider')), c.req.query('address'))
