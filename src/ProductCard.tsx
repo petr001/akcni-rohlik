@@ -36,12 +36,19 @@ export const ProductCard = memo(function ProductCard({ p, inCart, added, real, o
           <s>{kc(p.originalPrice)}</s> {till(p.validTill)}
         </div>
         {real !== undefined && (
-          <div className="mt-1.5 min-h-5">
+          <div className="mt-1.5 min-h-[38px]">
             {real && (
               <span title={real.title} className={`fade inline-block rounded-[10px] px-2 text-[11px] font-bold leading-5 ${TONE[real.tone]}`}>
                 {real.text}
               </span>
             )}
+            <div className="mt-0.5 min-h-4 text-[11px] font-semibold leading-4">
+              {real?.year && (
+                <span title={real.year.title} className={`fade ${real.year.best ? 'text-accent' : 'text-muted'}`}>
+                  {real.year.text}
+                </span>
+              )}
+            </div>
           </div>
         )}
       </div>

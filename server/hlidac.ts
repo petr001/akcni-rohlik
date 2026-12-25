@@ -11,12 +11,26 @@ export interface RealDiscount {
   real: number // reálná sleva (0.2 = −20 %), záporná = před akcí bylo levněji
   min: number | null // nejnižší cena za 30 dní před akcí; null = sleva se počítá z běžné ceny
   common: number | null // nejčastější cena za 90 dní
+  year: YearHistory | null // null = historie je kratší než MIN_DAYS
+}
+
+/** Poslední rok před současnou cenou. */
+export interface YearHistory {
+  days: number // kolik dní historie Hlídač má (nejvýš 365)
+  min: number // nejnižší cena
+  max: number // nejvyšší cena
+  times: number // kolikrát byl levnější než teď; postupné zlevňování v kuse je jedna akce
+  last: string | null // poslední den, kdy byl levnější (YYYY-MM-DD)
 }
 
 type Entry = { at: number; v: RealDiscount | null } // null = Hlídač produkt nezná
 
 const TTL = 6 * 60 * 60 * 1000
 const TIMEOUT = 4000
+/** Z kratší historie by „nejlepší cena za rok“ byla zavádějící. */
+const MIN_DAYS = 180
+/** Haléřové rozdíly (4,606 × 4,61 Kč) nejsou jiná cena. */
+const EPS = 0.011
 /** Kolik produktů jde poslat v jednom požadavku. */
 export const MAX_PATHS = 24
 
@@ -34,13 +48,32 @@ function load(p: Provider) {
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
 
+/** Shrne denní ceny (od nejstarší); dny se současnou cenou na konci se nepočítají, to je akce, kterou hodnotíme. */
+export function yearHistory(rows: any, now: number): YearHistory | null {
+  const days: { x: string; y: number }[] = Array.isArray(rows) ? rows.filter((r) => num(r?.y)) : []
+  let end = days.length
+  while (end > 0 && Math.abs(days[end - 1].y - now) <= EPS) end--
+  if (days.length < MIN_DAYS || !end) return null
+  const h: YearHistory = { days: days.length, min: Infinity, max: 0, times: 0, last: null }
+  let below = false
+  for (const { x, y } of days.slice(0, end)) {
+    h.min = Math.min(h.min, y)
+    h.max = Math.max(h.max, y)
+    const lower = y < now - EPS
+    if (lower && !below) h.times++
+    if (lower) h.last = String(x).slice(0, 10)
+    below = lower
+  }
+  return h
+}
+
 /** Vytáhne z odpovědi jen to, co štítek potřebuje; neúplná data = jako by produkt neznal. */
 export function parseDetail(body: any): RealDiscount | null {
   const m = body?.metadata
   const price = num(m?.currentPrice)
   const real = num(m?.realDiscount)
   if (!price || real === null) return null
-  return { price, real, min: m.type === 'eu-minimum' ? num(m.minPrice) : null, common: num(m.commonPrice) || null }
+  return { price, real, min: m.type === 'eu-minimum' ? num(m.minPrice) : null, common: num(m.commonPrice) || null, year: yearHistory(body.data?.currentPrice, price) }
 }
 
 async function fetchOne(url: string): Promise<RealDiscount | null> {
@@ -53,7 +86,7 @@ async function fetchOne(url: string): Promise<RealDiscount | null> {
 /** Reálné slevy podle cesty produktu na webu obchodu. Při výpadku Hlídače produkty ve výsledku chybí. */
 export async function realDiscounts(p: Provider, paths: string[]): Promise<Record<string, RealDiscount | null>> {
   const known = await load(p)
-  const fresh = (e?: Entry) => !!e && Date.now() - e.at < TTL
+  const fresh = (e?: Entry) => !!e && Date.now() - e.at < TTL && (!e.v || 'year' in e.v) // bez `year` = uložila starší verze
   const missing = [...new Set(paths)].filter((x) => !fresh(known.get(x)))
   let down = false // po první chybě zbytek dávky nezkoušíme, ať výpadek nezdržuje a Hlídač nezatěžujeme
   await pool(missing, 4, async (path) => {

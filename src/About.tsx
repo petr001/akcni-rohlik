@@ -64,7 +64,7 @@ export function About({ onClose }: { onClose: () => void }) {
       <p className="mb-3 text-sm text-muted">
         Štítky ve složkách porovnávají akční cenu s historií cen z neziskového projektu{' '}
         <a href="https://www.hlidacshopu.cz/" target="_blank" rel="noreferrer" className="font-bold text-accent hover:underline">Hlídač shopů</a>
-        . Slevu počítá z nejnižší ceny za 30 dní před akcí, jinak z nejčastější ceny za 90 dní. Štítek chybí, když Hlídač
+        . Slevu počítá z nejnižší ceny za 30 dní před akcí, jinak z nejčastější ceny za 90 dní. Řádek pod štítkem říká, jestli byl produkt za poslední rok i levnější. Štítek chybí, když Hlídač
         produkt nezná nebo u něj má jinou cenu než appka.
       </p>
 

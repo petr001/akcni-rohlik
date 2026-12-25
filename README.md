@@ -27,6 +27,9 @@ Po otevření složky se u produktů ukáže štítek podle historie cen z [Hlí
 Hlídač počítá slevu z nejnižší ceny za 30 dní před akcí, jinak z nejčastější ceny za 90 dní. Štítek chybí, když produkt nezná
 nebo má jinou cenu než appka (ceny závisí na místě doručení).
 
+Druhý řádek srovnává cenu s posledním rokem: *Nejlepší cena za rok*, nebo *Bývá i za 22,90 Kč · 5× za rok* (nejnižší cena
+a kolikrát byl produkt levnější než teď; zlevňování v kuse je jedna akce). Při historii kratší než 180 dní se neukáže.
+
 `POST /api/<obchod>/real-discounts {paths}` (`server/hlidac.ts`) se ptá `https://api.hlidacshopu.cz/v2/detail?url=` jen na
 produkty z otevřené složky, nejvýš 4 souběžně, a výsledky drží 6 h v `data/hlidac-<obchod>.json`. API není zdokumentované
 a může se změnit; při výpadku štítky jen chybí.

@@ -20,6 +20,7 @@ export interface RealDiscount {
   real: number
   min: number | null
   common: number | null
+  year: { days: number; min: number; max: number; times: number; last: string | null } | null
 }
 export interface Group {
   id: number
