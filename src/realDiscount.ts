@@ -49,7 +49,7 @@ export function realLabel(p: Product, d: RealDiscount | null | undefined): RealL
   if (d.real >= 0.005) return { text: `Reálně ${pct(d.real)}`, tone: 'good', title }
   const even = d.real > -0.005
   if (d.min === null) return { text: even ? 'Běžná cena' : 'Dražší než obvykle', tone: even ? 'neutral' : 'bad', title }
-  if (!even) return { text: 'Nedávno levnější', tone: 'bad', title }
+  if (!even) return { text: `Nedávno levnější – ${kc(d.min)}`, tone: 'bad', title }
   // Před akcí stál stejně: buď je to jeho běžná cena, nebo se akce jen opakuje.
   return { text: d.common && p.salePrice < d.common * 0.995 ? 'Nedávno stejná cena' : 'Běžná cena', tone: 'neutral', title }
 }

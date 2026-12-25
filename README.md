@@ -23,7 +23,7 @@ Tlačítko „Obnovit“ vynutí nové stažení.
 ## Reálné slevy
 
 Po otevření složky se u produktů ukáže štítek podle historie cen z [Hlídače shopů](https://www.hlidacshopu.cz/metodika/):
-*Reálně −25 %*, *Běžná cena*, *Nedávno stejná cena*, *Nedávno levnější* nebo *Dražší než obvykle* (ceny jsou v bublině).
+*Reálně −25 %*, *Běžná cena*, *Nedávno stejná cena*, *Nedávno levnější – 25 Kč* (nejnižší cena za 30 dní před akcí) nebo *Dražší než obvykle* (ceny jsou v bublině).
 Hlídač počítá slevu z nejnižší ceny za 30 dní před akcí, jinak z nejčastější ceny za 90 dní. Štítek chybí, když produkt nezná
 nebo má jinou cenu než appka (ceny závisí na místě doručení).
 
